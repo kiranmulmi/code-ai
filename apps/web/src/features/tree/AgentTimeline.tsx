@@ -1,83 +1,231 @@
-import { Fragment, useMemo, type CSSProperties } from 'react';
-import { formatDuration } from '../../lib/format';
-import { AgentAvatar, StatusPill, specialistStyle } from './agentStyle';
-import type { AgentNode, RequestNode } from './agentTree';
-import { layoutTimeline, type BarSpan, type StepMark } from './timelineScale';
+import { useMemo, useState, type ReactNode } from 'react';
+import { plural } from '../../lib/format';
+import { ChevronDownIcon, ChevronRightIcon } from '../../lib/icons';
+import { toolIcon } from '../chat/toolIcon';
+import { STATUS_META, StatusPill } from './agentStyle';
+import type { AgentNode, RequestNode, TimelineEntry, TreeStep } from './agentTree';
+import { StepStateIcon, TimelineAgentCard } from './TimelineAgentCard';
+import { TimelineSummary } from './TimelineSummary';
+import {
+  layoutTimes,
+  plainExcerpt,
+  relativeLabel,
+  shortDuration,
+  stepSpan,
+  type Span,
+} from './timelineTimes';
 
-const LEFT_W = 220;
+/** A steps segment longer than this starts collapsed to its first few steps. */
+const VISIBLE_STEPS = 6;
 
-function pct(n: number): string {
-  return `${Math.min(100, Math.max(0, n * 100))}%`;
-}
+type DotTone = 'main' | 'wave' | 'running' | 'failed' | 'done';
 
-function durationLabel(ms: number | null): string | null {
-  if (ms === null || ms < 0) return null;
-  return formatDuration(Math.round(ms / 1000));
-}
+const DOT_CLASS: Record<DotTone, string> = {
+  main: 'border-ink-3 bg-surface',
+  wave: 'border-accent bg-accent-bg',
+  running: 'border-accent bg-accent motion-safe:animate-pulse',
+  failed: 'border-danger-line bg-danger-bg',
+  done: 'border-success-line bg-success-bg',
+};
 
-function stepDotClass(state: StepMark['state']): string {
-  if (state === 'error') return 'bg-danger';
-  if (state === 'running') return 'bg-accent animate-pulse';
-  return 'bg-success';
-}
-
-type Row =
-  { type: 'agent'; agent: AgentNode } | { type: 'wave'; index: number; count: number; key: string };
-
-function Bar({ agent, span }: { agent: AgentNode; span: BarSpan }) {
-  const style = specialistStyle(agent.specialist);
-  const isRunning = agent.status === 'running' || agent.status === 'waiting';
-  const isFailed = agent.status === 'failed';
-  const isQueued = agent.status === 'queued';
-  const width = Math.max(0, span.to - span.from);
-  const label = durationLabel(span.durationMs);
-  const barStyle: CSSProperties = {
-    left: pct(span.from),
-    width: `max(${pct(width)}, 8px)`,
-    background: isQueued ? 'transparent' : style.soft,
-    borderLeft: `3px solid ${isFailed ? 'var(--danger)' : style.color}`,
-  };
+/** One stop on the vertical rail: a time label, a dot on the line, and its content. */
+function RailItem({
+  label,
+  dot,
+  isLast,
+  children,
+}: {
+  label: string | null;
+  dot: DotTone;
+  isLast: boolean;
+  children: ReactNode;
+}) {
   return (
-    <>
-      <div
-        className={`absolute top-1/2 h-5 -translate-y-1/2 rounded-full ${
-          isRunning ? 'progress-stripes' : ''
-        } ${isFailed ? 'border border-danger' : ''} ${
-          isQueued ? 'border border-dashed border-ink-4' : ''
-        }`}
-        style={barStyle}
-      >
-        {isRunning && (
-          <span
-            aria-hidden
-            className="absolute -right-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 animate-pulse rounded-full"
-            style={{ background: style.color, boxShadow: `0 0 8px 2px ${style.color}` }}
-          />
-        )}
+    <li className="relative grid grid-cols-[64px_minmax(0,1fr)] gap-x-3">
+      <div className="pt-0.5 text-right text-[11.5px] font-medium tabular-nums text-ink-3">
+        {label}
       </div>
-      {span.steps.map((step) => {
-        const d = durationLabel(step.durationMs);
-        return (
-          <span
-            key={step.key}
-            title={d ? `${step.title} · ${d}` : step.title}
-            className={`absolute top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 ring-surface ${stepDotClass(step.state)}`}
-            style={{ left: pct(step.at) }}
-          />
-        );
-      })}
-      {label && (
+      <div className="relative pb-7 pl-7">
+        {!isLast && (
+          <span aria-hidden className="absolute bottom-0 left-[6px] top-4 w-px bg-line-strong" />
+        )}
         <span
-          className="pointer-events-none absolute top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-          style={{ left: pct(span.to) }}
-        >
-          {label}
-        </span>
-      )}
-    </>
+          aria-hidden
+          className={`absolute left-0 top-[3px] h-[13px] w-[13px] rounded-full border-2 ${DOT_CLASS[dot]}`}
+        />
+        {children}
+      </div>
+    </li>
   );
 }
 
+function StepRow({ step, now }: { step: TreeStep; now: number }) {
+  const span = stepSpan(step, now);
+  if (step.kind === 'text') {
+    return (
+      <li className="flex min-w-0 items-start gap-2 py-1 pl-0.5 text-[12.5px] italic leading-snug text-ink-3">
+        <span aria-hidden className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-4" />
+        <span className="min-w-0 flex-1 break-words">{step.title}</span>
+      </li>
+    );
+  }
+  const Icon = toolIcon(step.tool);
+  return (
+    <li className="py-1">
+      <div className="flex min-w-0 items-start gap-2">
+        <span className="mt-[3px]">
+          <StepStateIcon state={step.state} />
+        </span>
+        <span className="inline-flex h-5 max-w-[40%] shrink-0 items-center gap-1 rounded-md bg-surface-2 px-1.5 font-mono text-[11px] text-ink-2">
+          <Icon size={11} className="shrink-0" />
+          <span className="truncate">{step.tool}</span>
+        </span>
+        <span className="min-w-0 flex-1 break-words text-[12.5px] leading-5 text-ink">
+          {step.title}
+        </span>
+        {span && step.state !== 'running' && (
+          <span className="shrink-0 text-[11.5px] leading-5 tabular-nums text-ink-3">
+            {shortDuration(span.end - span.start)}
+          </span>
+        )}
+      </div>
+      {step.state === 'error' && step.result && (
+        <p className="ml-[19px] mt-0.5 truncate text-[12px] text-danger" title={step.result}>
+          {plainExcerpt(step.result, 200)}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** A run of the main agent's own steps between waves. */
+function StepsSection({
+  main,
+  steps,
+  span,
+  now,
+  isSelected,
+  onSelect,
+}: {
+  main: AgentNode;
+  steps: TreeStep[];
+  span: Span | undefined;
+  now: number;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const toolSteps = steps.filter((s) => s.kind === 'tool').length;
+  const isLong = steps.length > VISIBLE_STEPS;
+  const shown = isLong && !isOpen ? steps.slice(0, VISIBLE_STEPS) : steps;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => onSelect(main.id)}
+        className={`-ml-1.5 inline-flex min-h-6 max-w-full flex-wrap items-center gap-x-2 rounded-lg px-1.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          isSelected ? 'bg-accent-bg' : 'hover:bg-surface-2'
+        }`}
+      >
+        <span className="font-semibold text-ink">Main agent</span>
+        <span className="tabular-nums text-ink-3">
+          {toolSteps > 0 ? plural(toolSteps, 'tool step') : plural(steps.length, 'note')}
+          {span ? ` · ${shortDuration(span.end - span.start)}` : ''}
+        </span>
+      </button>
+      <ul className="mt-1.5 rounded-xl border border-line bg-surface px-3 py-1.5">
+        {shown.map((step) => (
+          <StepRow key={step.key} step={step} now={now} />
+        ))}
+        {isLong && (
+          <li className="border-t border-line-2 pt-1">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setIsOpen((open) => !open)}
+              className="inline-flex min-h-6 items-center gap-1 rounded-md px-1 text-[12px] font-medium text-accent-2 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {isOpen ? <ChevronDownIcon size={11} /> : <ChevronRightIcon size={11} />}
+              {isOpen ? 'Show fewer steps' : `Show ${steps.length - VISIBLE_STEPS} more steps`}
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/** A wave: sub-agents the main agent started together, as a grid of cards. */
+function WaveSection({
+  index,
+  agents,
+  span,
+  origin,
+  now,
+  selectedId,
+  onSelect,
+}: {
+  index: number;
+  agents: AgentNode[];
+  span: Span | undefined;
+  origin: number | null;
+  now: number;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const done = agents.filter((a) => a.status === 'done').length;
+  const failed = agents.filter((a) => a.status === 'failed').length;
+  const parts = [
+    agents.length > 1 ? `${agents.length} agents in parallel` : '1 agent',
+    span && origin !== null ? `starts ${relativeLabel(span.start, origin)}` : null,
+    span ? shortDuration(span.end - span.start) : null,
+  ].filter((part): part is string => part !== null);
+  return (
+    <div>
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+        <span className="font-semibold text-ink">Wave {index + 1}</span>
+        <span className="tabular-nums text-ink-3">{parts.join(' · ')}</span>
+        {done > 0 && (
+          <span className="text-[12px] font-semibold tabular-nums text-success">✓{done}</span>
+        )}
+        {failed > 0 && (
+          <span className="text-[12px] font-semibold tabular-nums text-danger">✕{failed}</span>
+        )}
+      </div>
+      <div className="mt-2 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+        {agents.map((agent) => (
+          <TimelineAgentCard
+            key={agent.id}
+            agent={agent}
+            waveSpan={span ?? null}
+            now={now}
+            isSelected={agent.id === selectedId}
+            onSelect={onSelect}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function entryDot(entry: TimelineEntry): DotTone {
+  const states =
+    entry.type === 'steps'
+      ? entry.steps.map((s) =>
+          s.state === 'running' ? 'running' : s.state === 'error' ? 'failed' : 'done',
+        )
+      : entry.agents.map((a) =>
+          STATUS_META[a.status].isActive ? 'running' : a.status === 'failed' ? 'failed' : 'done',
+        );
+  if (states.includes('running')) return 'running';
+  return entry.type === 'steps' ? 'main' : 'wave';
+}
+
+/**
+ * The request as a vertical timeline: a summary card, then the main agent's own steps and each
+ * wave of sub-agents in the order they happened, with times relative to the start when recorded.
+ */
 export function AgentTimeline({
   request,
   selectedId,
@@ -89,157 +237,87 @@ export function AgentTimeline({
   onSelect: (id: string) => void;
   now: number;
 }) {
-  const layout = useMemo(() => layoutTimeline(request, now), [request, now]);
-  const isOrder = layout.mode === 'order';
-
-  const rows = useMemo<Row[]>(() => {
-    const out: Row[] = [{ type: 'agent', agent: request.main }];
-    request.waves.forEach((wave, index) => {
-      out.push({ type: 'wave', index, count: wave.length, key: `wave-${index}` });
-      for (const agent of wave) out.push({ type: 'agent', agent });
-    });
-    return out;
-  }, [request]);
+  const times = useMemo(() => layoutTimes(request, now), [request, now]);
+  const { main } = request;
+  const isRunning = STATUS_META[main.status].isActive;
+  const answer = plainExcerpt(main.report, 320);
+  const hasEnd = !isRunning;
+  const entries = request.timeline;
+  const label = (at: number | undefined) =>
+    times.origin !== null && at !== undefined ? relativeLabel(at, times.origin) : null;
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="relative min-w-[860px]" style={{ minWidth: LEFT_W + 640 }}>
-        {/* Axis */}
-        <div className="sticky top-0 z-20 flex h-8 border-b border-line bg-surface/90 backdrop-blur">
-          <div className="sticky left-0 z-10 flex w-[220px] shrink-0 items-center border-r border-line bg-surface px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-4">
-            Agent
-          </div>
-          <div className="relative min-w-[640px] flex-1">
-            {!isOrder &&
-              layout.ticks.map((tick) => (
-                <span
-                  key={`${tick.at}-${tick.label}`}
-                  className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-4"
-                  style={{
-                    left: pct(tick.at),
-                    transform: `translate(${tick.at >= 0.99 ? '-100%' : tick.at <= 0.01 ? '0' : '-50%'}, -50%)`,
-                  }}
-                >
-                  {tick.label}
-                </span>
-              ))}
-          </div>
-        </div>
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-[1280px] space-y-5 px-5 py-5">
+        <TimelineSummary request={request} times={times} now={now} />
 
-        {isOrder && (
-          <div className="flex h-8 items-center border-b border-line bg-subtle px-3 text-[12px] italic text-ink-3">
-            <span className="sticky left-3">
-              Timings weren&apos;t recorded for this chat; showing the order instead.
-            </span>
-          </div>
-        )}
-
-        <div className="relative">
-          {/* Track overlays: grid lines, wave bands, now line */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 z-0"
-            style={{ left: LEFT_W }}
-          >
-            <div className="relative h-full min-w-[640px]">
-              {layout.grid.map((at) => (
-                <span
-                  key={`grid-${at}`}
-                  className="absolute inset-y-0 w-px bg-line opacity-60"
-                  style={{ left: pct(at) }}
-                />
-              ))}
-              {layout.bands.map((band) => (
-                <div
-                  key={`band-${band.index}`}
-                  className="absolute inset-y-0"
-                  style={{
-                    left: pct(band.from),
-                    width: pct(band.to - band.from),
-                    background: 'color-mix(in srgb, var(--accent) 5%, transparent)',
-                  }}
-                >
-                  <span className="absolute left-1.5 top-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-accent opacity-70">
-                    W{band.index + 1}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {rows.map((row) => {
-            if (row.type === 'wave') {
+        {entries.length === 0 && !hasEnd ? (
+          <p className="px-1 text-[13px] text-ink-3">
+            {main.activity ?? 'The main agent is working…'}
+          </p>
+        ) : (
+          <ol aria-label="What happened, in order">
+            {entries.map((entry, i) => {
+              const span = times.entries[entry.key];
+              const isLast = i === entries.length - 1 && !hasEnd;
               return (
-                <div key={row.key} className="relative z-[1] flex h-7 border-b border-line">
-                  <div className="sticky left-0 z-10 flex w-[220px] shrink-0 items-center gap-2 border-r border-line bg-surface px-3">
-                    <span className="inline-flex h-[18px] items-center rounded-full bg-accent-bg px-2 text-[10.5px] font-semibold text-accent">
-                      Wave {row.index + 1}
-                      {row.count > 1 ? ' · parallel' : ''}
-                    </span>
-                    <span className="text-[11px] tabular-nums text-ink-4">
-                      {row.count} agent{row.count === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                  <div className="min-w-[640px] flex-1" />
-                </div>
-              );
-            }
-            const { agent } = row;
-            const span = layout.bars[agent.id];
-            const isSelected = agent.id === selectedId;
-            return (
-              <Fragment key={agent.id}>
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => onSelect(agent.id)}
-                  className={`group relative z-[1] flex h-12 w-full border-b border-line text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
-                    isSelected ? 'bg-accent-bg' : 'hover:bg-subtle'
-                  }`}
+                <RailItem
+                  key={entry.key}
+                  label={label(span?.start)}
+                  dot={entryDot(entry)}
+                  isLast={isLast}
                 >
-                  <div
-                    className={`sticky left-0 z-10 flex w-[220px] shrink-0 items-center gap-2 border-r border-line px-3 ${
-                      isSelected ? 'bg-accent-bg' : 'bg-surface group-hover:bg-subtle'
-                    }`}
-                  >
-                    <AgentAvatar
-                      specialist={agent.specialist}
-                      size={24}
-                      isActive={agent.status === 'running'}
+                  {entry.type === 'steps' ? (
+                    <StepsSection
+                      main={main}
+                      steps={entry.steps}
+                      span={span}
+                      now={now}
+                      isSelected={selectedId === main.id}
+                      onSelect={onSelect}
                     />
-                    <span
-                      className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink"
-                      title={agent.name}
-                    >
-                      {agent.name}
+                  ) : (
+                    <WaveSection
+                      index={entry.index}
+                      agents={entry.agents}
+                      span={span}
+                      origin={times.origin}
+                      now={now}
+                      selectedId={selectedId}
+                      onSelect={onSelect}
+                    />
+                  )}
+                </RailItem>
+              );
+            })}
+            {hasEnd && (
+              <RailItem
+                label={label(times.end ?? undefined)}
+                dot={main.status === 'failed' ? 'failed' : 'done'}
+                isLast
+              >
+                <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <span className="font-semibold text-ink">
+                    {main.status === 'stopped' ? 'Stopped' : 'Finished'}
+                  </span>
+                  <StatusPill status={main.status} />
+                </div>
+                {answer && (
+                  <button
+                    type="button"
+                    onClick={() => onSelect(main.id)}
+                    className="mt-1.5 block w-full rounded-xl border border-line bg-surface px-3 py-2 text-left text-[12.5px] leading-snug text-ink-2 transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <span className="line-clamp-3 break-words">
+                      <span className="font-semibold text-ink-3">Answer · </span>
+                      {answer}
                     </span>
-                    <StatusPill status={agent.status} className="shrink-0" />
-                  </div>
-                  <div className="relative min-w-[640px] flex-1">
-                    {span && <Bar agent={agent} span={span} />}
-                  </div>
-                </button>
-              </Fragment>
-            );
-          })}
-
-          {request.status === 'running' && layout.nowAt !== null && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-0 z-[2]"
-              style={{ left: LEFT_W }}
-            >
-              <div className="relative h-full min-w-[640px]">
-                <span
-                  className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-accent"
-                  style={{ left: pct(layout.nowAt) }}
-                >
-                  <span className="absolute -top-0.5 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-accent shadow-accent" />
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
+                  </button>
+                )}
+              </RailItem>
+            )}
+          </ol>
+        )}
       </div>
     </div>
   );

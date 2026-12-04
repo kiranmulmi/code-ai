@@ -163,7 +163,7 @@ export function ChatSidebar({
           {workspace ? (
             <h2
               title={workspace.path}
-              className="hidden min-w-0 flex-1 truncate text-[14.5px] font-extrabold tracking-tight text-ink xl:block"
+              className="hidden min-w-0 flex-1 truncate text-[16px] font-extrabold tracking-tight text-ink xl:block"
             >
               {workspace.name}
             </h2>
@@ -193,7 +193,7 @@ export function ChatSidebar({
               title={workspace.path}
               className="mb-1 flex min-w-0 items-center px-2.5 py-0.5 xl:hidden"
             >
-              <h2 className="truncate text-[14.5px] font-extrabold leading-tight tracking-tight text-ink">
+              <h2 className="truncate text-[16px] font-extrabold leading-tight tracking-tight text-ink">
                 {workspace.name}
               </h2>
             </div>
