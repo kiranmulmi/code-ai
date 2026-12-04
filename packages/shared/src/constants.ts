@@ -362,8 +362,6 @@ export const WEB_APP = {
   maxHighlightChars: 200_000,
   /** ...or in chat code blocks */
   maxCodeBlockHighlightChars: 100_000,
-  /** the file preview's search highlights at most this many matches */
-  maxPreviewMatches: 999,
   /** wait for a pause in typing this long before searching files */
   fileSearchDelayMs: 250,
   /** wait for a pause in typing this long before checking a workspace folder */

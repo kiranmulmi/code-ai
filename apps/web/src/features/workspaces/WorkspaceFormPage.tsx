@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -127,8 +128,21 @@ function Field({
  * Shared create and edit form for a workspace: `/workspaces/new` and
  * `/workspaces/:workspaceId/settings`. Deleting lives here too, behind a confirm modal.
  */
-export function WorkspaceFormPage() {
-  const { workspaceId } = useParams();
+
+type EmbedOptions = { workspaceId: string; onDirtyChange?: (isDirty: boolean) => void };
+
+/** The form's buttons in a sticky bar under it, for when it's embedded (no header slot). */
+function InlineActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3">
+      {children}
+    </div>
+  );
+}
+
+export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
+  const params = useParams();
+  const workspaceId = embed?.workspaceId ?? params.workspaceId;
   const isEdit = workspaceId !== undefined;
   const navigate = useNavigate();
   const location = useLocation();
@@ -252,6 +266,50 @@ export function WorkspaceFormPage() {
   }, [folderPath, name, savedPath, savedName, workspaceId]);
   const pathError = errors.path ?? folderProblem;
 
+  const Actions = embed ? InlineActions : FormActions;
+  const applyLoaded = (workspace: Workspace) => {
+    setName(workspace.name);
+    setFolderPath(workspace.path);
+    setDisabledTools(workspace.disabledTools);
+    setHasTerminalTab(workspace.hasTerminalTab);
+    setHasGitTab(workspace.hasGitTab);
+    setVoice(workspace.voice ? { isOn: true, ...workspace.voice } : EMPTY_VOICE_DRAFT);
+    setQuickChatModelId(workspace.quickChatModelId ?? '');
+  };
+  // Embedded, Cancel puts the saved values back instead of leaving the page.
+  const cancel = () => {
+    if (!embed) return navigate(backTo);
+    if (loaded) applyLoaded(loaded);
+    setErrors({});
+  };
+
+  // Embedded: tell the host when the form differs from the saved workspace.
+  const onDirtyChange = useRef(embed?.onDirtyChange);
+  onDirtyChange.current = embed?.onDirtyChange;
+  const isDirty =
+    loaded !== null &&
+    JSON.stringify([
+      name,
+      folderPath,
+      disabledTools,
+      hasTerminalTab,
+      hasGitTab,
+      voice,
+      quickChatModelId,
+    ]) !==
+      JSON.stringify([
+        loaded.name,
+        loaded.path,
+        loaded.disabledTools,
+        loaded.hasTerminalTab,
+        loaded.hasGitTab,
+        loaded.voice ? { isOn: true, ...loaded.voice } : EMPTY_VOICE_DRAFT,
+        loaded.quickChatModelId ?? '',
+      ]);
+  useEffect(() => {
+    onDirtyChange.current?.(isDirty);
+  }, [isDirty]);
+
   const save = async (write: () => Promise<Workspace>, message: string) => {
     setErrors({});
     setIsSaving(true);
@@ -259,7 +317,10 @@ export function WorkspaceFormPage() {
       const workspace = await write();
       toast(message);
       announceWorkspaceSaved();
-      navigate(isEdit ? backTo : `/workspaces/${workspace.id}`);
+      if (embed) {
+        setLoaded(workspace);
+        setIsSaving(false);
+      } else navigate(isEdit ? backTo : `/workspaces/${workspace.id}`);
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't save the workspace."), 'error');
       setIsSaving(false);
@@ -621,8 +682,8 @@ export function WorkspaceFormPage() {
         </form>
       )}
 
-      <FormActions>
-        <Button onClick={() => navigate(backTo)}>Cancel</Button>
+      <Actions>
+        <Button onClick={cancel}>{embed ? 'Revert' : 'Cancel'}</Button>
         <Button
           variant="primary"
           type="submit"
@@ -632,7 +693,7 @@ export function WorkspaceFormPage() {
           {isSaving && <Spinner size={13} />}
           {isSaving ? 'Saving…' : isEdit ? 'Save' : 'Create'}
         </Button>
-      </FormActions>
+      </Actions>
 
       {isPickerOpen && (
         <FolderPicker startAt={folderPath.trim()} onPick={pickFolder} onClose={closePicker} />

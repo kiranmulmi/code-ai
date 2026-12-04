@@ -44,6 +44,7 @@ export function SidePanel({
   isBusy,
   onCloseDrawer,
   onHide,
+  onOpenFile,
   footer,
 }: {
   /** one of the tabs shown (`visiblePanelTabs`) */
@@ -59,6 +60,8 @@ export function SidePanel({
   onCloseDrawer: () => void;
   /** collapses the column (wide screens) or closes the drawer */
   onHide: () => void;
+  /** opens a file from the Files tab as an editor tab in the middle section */
+  onOpenFile: (path: string, line?: number, query?: string) => Promise<void>;
   /** a bar under the panel, e.g. the Preferences link */
   footer?: ReactNode;
 }) {
@@ -139,7 +142,9 @@ export function SidePanel({
           key={tab}
           className="min-h-0 flex-1 animate-fade-in overflow-y-auto lg:min-w-[var(--panel-w)]"
         >
-          {tab === 'files' && <FilesPanel workspaceId={workspaceId} files={files} />}
+          {tab === 'files' && (
+            <FilesPanel workspaceId={workspaceId} files={files} onOpenFile={onOpenFile} />
+          )}
           {tab === 'tasks' && <TasksPanel workspaceId={workspaceId} running={running} />}
         </div>
         {footer && (

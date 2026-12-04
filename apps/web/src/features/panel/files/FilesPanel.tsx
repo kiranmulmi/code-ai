@@ -1,11 +1,5 @@
 import { useCallback, useState } from 'react';
-import type {
-  CreatedEntry,
-  FileContent,
-  FileEntryKind,
-  FileSearchMode,
-  WorkspaceFiles,
-} from '@app/shared';
+import type { CreatedEntry, FileEntryKind, FileSearchMode, WorkspaceFiles } from '@app/shared';
 import { ConfirmDeleteDialog } from '../../../components/ConfirmDeleteDialog';
 import { IconButton } from '../../../components/IconButton';
 import { Spinner } from '../../../components/Spinner';
@@ -22,15 +16,7 @@ import {
 import { useToast } from '../../../lib/toast';
 import type { AsyncResource } from '../../../lib/useAsync';
 import { PanelMessage } from '../PanelMessage';
-import {
-  createEntry,
-  deleteEntry,
-  fetchFileContent,
-  renameEntry,
-  revealEntry,
-  saveFile,
-} from './api';
-import { FilePreview } from './FilePreview';
+import { createEntry, deleteEntry, renameEntry, revealEntry } from './api';
 import { FileSearchResults } from './FileSearchResults';
 import { FileTree } from './FileTree';
 import { RowMenu } from '../../../components/RowMenu';
@@ -42,22 +28,23 @@ const MODES: { id: FileSearchMode; label: string; hint: string }[] = [
   { id: 'contents', label: 'Content', hint: 'Find text inside the files' },
 ];
 
-type Preview = { file: FileContent; query?: string; line?: number; isEditing?: boolean };
-
 /**
  * The Files tab: the files in the workspace's folder, with a search by file name or by
- * text inside the files. Click a file (or a matching line) to preview it, and edit it there.
- * New files and folders come from the toolbar (top level) or a folder's row (inside it).
+ * text inside the files. Click a file (or a matching line) to open it as an editor tab in the
+ * middle section (`onOpenFile`, which also reports a failure). New files and folders come from
+ * the toolbar (top level) or a folder's row (inside it); a new file opens straight away.
  */
 export function FilesPanel({
   workspaceId,
   files,
+  onOpenFile,
 }: {
   workspaceId: string;
   files: AsyncResource<WorkspaceFiles>;
+  /** Opens (or focuses) the file's editor tab; resolves once it shows. Never rejects. */
+  onOpenFile: (path: string, line?: number, query?: string) => Promise<void>;
 }) {
   const toast = useToast();
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<FileSearchMode>('names');
@@ -75,33 +62,15 @@ export function FilesPanel({
   } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const open = async (filePath: string, line?: number, isEditing = false) => {
+  /** Keeps the row's spinner until the tab shows; a matching line also gets the search text. */
+  const open = async (filePath: string, line?: number) => {
     setOpening(filePath);
     try {
-      const file = await fetchFileContent(workspaceId, filePath);
-      setPreview(line === undefined ? { file, isEditing } : { file, query: query.trim(), line });
-    } catch (cause) {
-      toast(errorMessage(cause, "Couldn't open the file."), 'error');
+      await onOpenFile(filePath, line, line !== undefined ? query.trim() : undefined);
     } finally {
       setOpening(null);
     }
   };
-
-  const closePreview = useCallback(() => setPreview(null), []);
-  const previewPath = preview?.file.path;
-  const savePreview = useCallback(
-    async (content: string, baseVersion?: string) => {
-      if (!previewPath) throw new Error('No file is open.');
-      const saved = await saveFile(workspaceId, { path: previewPath, content, baseVersion });
-      toast(`Saved ${previewPath}`);
-      return saved;
-    },
-    [workspaceId, previewPath, toast],
-  );
-  const reloadPreview = useCallback(() => {
-    if (!previewPath) return Promise.reject(new Error('No file is open.'));
-    return fetchFileContent(workspaceId, previewPath);
-  }, [workspaceId, previewPath]);
 
   /** Rejects on failure, so the name box stays open; the reason is a toast. */
   const rename = async (from: string, newName: string) => {
@@ -166,7 +135,7 @@ export function FilesPanel({
     setCreating(null);
     setReveal(entry);
     files.reload();
-    if (kind === 'file') void open(entry.path, undefined, true);
+    if (kind === 'file') void open(entry.path);
   };
   const refresh = () => {
     files.reload();
@@ -326,19 +295,6 @@ export function FilesPanel({
         onCancel={cancelDelete}
         onConfirm={() => void confirmDelete()}
       />
-
-      {preview && (
-        <FilePreview
-          key={preview.file.path}
-          file={preview.file}
-          startEditing={preview.isEditing}
-          initialQuery={preview.query}
-          initialLine={preview.line}
-          onClose={closePreview}
-          onSave={savePreview}
-          onReload={reloadPreview}
-        />
-      )}
     </>
   );
 }

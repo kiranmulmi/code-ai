@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { useNavigate } from 'react-router-dom';
 import type { AppInfo, ChatSettings, ChatSummary, Workspace } from '@app/shared';
 import { AppNav } from '../../layout/AppNav';
+import { OpenSettingsPageContext, type OpenSettingsPage } from '../../layout/openSettingsPage';
 import { errorMessage, isNotFound } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { AsyncResource } from '../../lib/useAsync';
 import { useStoredState } from '../../lib/useStoredState';
+import { FileEditorTab } from '../panel/files/FileEditorTab';
 import { useFiles } from '../panel/files/useFiles';
+import { useOpenFiles, type OpenFile, type OpenFiles } from '../panel/files/useOpenFiles';
 import { useMemories } from '../panel/memory/useMemories';
 import { SkillDialogProvider } from '../skills/SkillDialogProvider';
 import { useSkills } from '../skills/useSkills';
@@ -27,13 +30,15 @@ import { SidePanel } from '../panel/SidePanel';
 import { usePanelWidth } from '../panel/usePanelWidth';
 import { CustomizeNav } from '../customize/CustomizeNav';
 import { CustomizeView } from '../customize/CustomizeView';
-import type { CustomizeSection } from '../customize/sections';
+import { isCustomizePage, PAGE_TAB, pageTabId, type PageTab } from '../customize/pageTabs';
 import { useCustomizeData } from '../customize/useCustomizeData';
+import { AgentSettingsView } from '../settings/AgentSettingsView';
 import { useWorkspace } from '../workspaces/useWorkspace';
+import { WorkspaceSettingsView } from '../workspaces/WorkspaceSettingsView';
 import { onWorkspaceSaved } from '../workspaces/workspaceEvents';
 import { rememberLastWorkspace } from '../workspaces/lastWorkspace';
 import { improvePrompt, saveChatSettings } from './api';
-import { ChatHeader } from './ChatHeader';
+import { ChatHeader, fileTabId } from './ChatHeader';
 import { ChatSidebar } from './ChatSidebar';
 import { ChatView } from './ChatView';
 import { AutoApproveToggle } from './AutoApproveToggle';
@@ -49,9 +54,19 @@ import { APP_NAME } from '../../lib/brand';
 const parseFlag = (stored: string | null) => stored === 'true';
 
 /**
+ * What the middle section shows: the remembered fixed tab (chat, terminal, git, notes), an open
+ * file, or a page opened from the chats sidebar. One value, so exactly one of them is active.
+ */
+type CenterItem =
+  { kind: 'fixed' } | { kind: 'file'; path: string } | { kind: 'page'; page: PageTab };
+
+const FIXED: CenterItem = { kind: 'fixed' };
+
+/**
  * The chat screen for one workspace: the chats sidebar, the open chat, and the side panel
- * (files, tasks). The Customize pages (instructions, skills, agents, tools, MCP, memory) open
- * from the chats sidebar and show in place of the chat. `chatId` is null for a new chat. The workspace sidebar is ChatRoute's,
+ * (files, tasks). The Customize pages (instructions, skills, agents, tools, MCP, memory) and the
+ * workspace's settings open from the chats sidebar as closable tabs, beside the chat and the open
+ * files. `chatId` is null for a new chat. The workspace sidebar is ChatRoute's,
  * to its left, so it stays put while this screen is replaced by another workspace's.
  */
 export function ChatScreen({
@@ -103,8 +118,12 @@ export function ChatScreen({
   const sidebarWidth = useSidebarWidth();
   const [tab, setTab] = useStoredState<PanelTab>('agent.panelTab', parsePanelTab);
   const [centerTab, setCenterTab] = useStoredState<CenterTab>('agent.centerTab', parseCenterTab);
-  /** The Customize page shown in place of the middle tabs (null: the tabs show). */
-  const [customizePage, setCustomizePage] = useState<CustomizeSection | null>(null);
+  /** The middle section's active tab; a file or page that's no longer open falls back to `FIXED`. */
+  const [selected, setSelected] = useState<CenterItem>(FIXED);
+  /** Pages opened from the chats sidebar, as tabs between the fixed ones and the files. */
+  const [openPages, setOpenPages] = useState<PageTab[]>([]);
+  /** Pages with unsaved changes (the Instructions draft is tracked by `instructionsDraft`). */
+  const [dirtyPages, setDirtyPages] = useState<ReadonlySet<PageTab>>(() => new Set());
   const [isPanelCollapsed, setIsPanelCollapsed] = useStoredState('agent.panelCollapsed', parseFlag);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useStoredState(
     'agent.sidebarCollapsed',
@@ -226,7 +245,7 @@ export function ChatScreen({
   useEffect(() => {
     setIsSidebarOpen(false);
     setIsPanelDrawerOpen(false);
-    setCustomizePage(null);
+    setSelected((current) => (current.kind === 'page' ? FIXED : current));
   }, [chatId]);
 
   const workspaceName = workspace.data?.name;
@@ -255,10 +274,57 @@ export function ChatScreen({
   const { reload: reloadNotes } = notes;
   // The Instructions page's unsaved text (null: unchanged), kept here so it survives tab switches.
   const [instructionsDraft, setInstructionsDraft] = useState<string | null>(null);
+  // Files opened from the Files panel, as editor tabs after the fixed ones. Not remembered across
+  // reloads: a tab's unsaved draft couldn't come back anyway.
+  const openFiles = useOpenFiles(workspaceId);
+  // The open files and pages belong to the workspace (the hook empties its file list itself).
+  useEffect(() => {
+    setSelected(FIXED);
+    setOpenPages([]);
+    setDirtyPages(new Set());
+    setInstructionsDraft(null);
+  }, [workspaceId]);
+  // A path left over from a closed file shows the fixed tab underneath instead.
+  const shownFile =
+    selected.kind === 'file' && openFiles.files.some((open) => open.path === selected.path)
+      ? selected.path
+      : null;
+  const shownPage =
+    selected.kind === 'page' && openPages.includes(selected.page) ? selected.page : null;
+  const isFileShown = shownFile !== null;
+  const isPageShown = shownPage !== null;
+  const isFixedShown = !isFileShown && !isPageShown;
   const selectCenterTab = (next: CenterTab) => {
-    if (next === 'notes' && (shownCenterTab !== 'notes' || customizePage)) reloadNotes();
-    setCustomizePage(null);
+    if (next === 'notes' && (shownCenterTab !== 'notes' || !isFixedShown)) reloadNotes();
+    setSelected(FIXED);
     setCenterTab(next);
+  };
+  const { openFile, closeFile } = openFiles;
+  const openFileTab = useCallback(
+    async (path: string, line?: number, query?: string) => {
+      try {
+        await openFile(path, line, query);
+        setSelected({ kind: 'file', path });
+        // On a small screen the panel's drawer would cover the tab just opened.
+        if (!isWide) setIsPanelDrawerOpen(false);
+      } catch (cause) {
+        toast(errorMessage(cause, "Couldn't open the file."), 'error');
+      }
+    },
+    [openFile, isWide, toast],
+  );
+  const closeFileTab = (path: string) => {
+    const index = openFiles.files.findIndex((open) => open.path === path);
+    const closing = openFiles.files[index];
+    if (!closing) return;
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    if (closing.isDirty && !window.confirm(`Close ${name} without saving?`)) return;
+    // Like VS Code, closing the shown tab shows its right neighbour, else its left one.
+    if (path === shownFile) {
+      const neighbour = openFiles.files[index + 1] ?? openFiles.files[index - 1];
+      setSelected(neighbour ? { kind: 'file', path: neighbour.path } : FIXED);
+    }
+    closeFile(path);
   };
   const customizeData = useCustomizeData({
     workspaceId,
@@ -268,16 +334,42 @@ export function ChatScreen({
     isBusy: isWorkspaceBusy,
   });
   const { reload: reloadCustomize } = customizeData;
-  /** Shows one Customize page in the middle, e.g. Instructions from the new chat's card. */
-  const openCustomize = (section: CustomizeSection) => {
-    reloadCustomize(section);
-    setCustomizePage(section);
+  /**
+   * Opens a page's tab (after the others) or, when it's open already, just shows it: from the
+   * sidebar, or e.g. Instructions from the new chat's card.
+   */
+  const openPage = (page: PageTab) => {
+    if (isCustomizePage(page)) reloadCustomize(page);
+    setOpenPages((pages) => (pages.includes(page) ? pages : [...pages, page]));
+    setSelected({ kind: 'page', page });
     setIsSidebarOpen(false);
   };
-  /** From the sidebar: the open page again goes back to the tabs. */
-  const toggleCustomize = (section: CustomizeSection) => {
-    if (customizePage === section) setCustomizePage(null);
-    else openCustomize(section);
+  /** Stable, since each page reports its dirty state from an effect that depends on it. */
+  const setPageDirty = useCallback((page: PageTab, isDirty: boolean) => {
+    setDirtyPages((pages) => {
+      if (pages.has(page) === isDirty) return pages;
+      const next = new Set(pages);
+      if (isDirty) next.add(page);
+      else next.delete(page);
+      return next;
+    });
+  }, []);
+  const isPageDirty = (page: PageTab) =>
+    page === 'instructions' ? instructionsDraft !== null : dirtyPages.has(page);
+  const closePage = (page: PageTab) => {
+    const index = openPages.indexOf(page);
+    if (index < 0) return;
+    if (isPageDirty(page) && !window.confirm(`Close ${PAGE_TAB[page].label} without saving?`))
+      return;
+    // As with files: the shown tab's right neighbour, else its left one, else the fixed tab.
+    if (page === shownPage) {
+      const neighbour = openPages[index + 1] ?? openPages[index - 1];
+      setSelected(neighbour ? { kind: 'page', page: neighbour } : FIXED);
+    }
+    setOpenPages((pages) => pages.filter((open) => open !== page));
+    setPageDirty(page, false);
+    // Its draft goes with the tab, so opening it again starts from what's saved.
+    if (page === 'instructions') setInstructionsDraft(null);
   };
 
   const selectTab = (next: PanelTab) => {
@@ -294,7 +386,7 @@ export function ChatScreen({
   const { reset } = conversation;
   const startNewChat = () => {
     setIsSidebarOpen(false);
-    setCustomizePage(null);
+    setSelected((current) => (current.kind === 'page' ? FIXED : current));
     if (chatId) navigate(workspacePath);
     else reset();
   };
@@ -320,87 +412,122 @@ export function ChatScreen({
   const columns =
     'lg:grid-cols-[minmax(0,1fr)_var(--panel-col)] xl:grid-cols-[var(--sidebar-col)_minmax(0,1fr)_var(--panel-col)]';
   const workspaceList = workspaces.data ?? [];
-  const isChatShown = !customizePage && shownCenterTab === 'chat';
+  const isChatShown = isFixedShown && shownCenterTab === 'chat';
+  const openSettings: OpenSettingsPage = {
+    open: openPage,
+    active: shownPage === 'workspace-settings' || shownPage === 'agent-settings' ? shownPage : null,
+  };
 
   return (
     <SkillDialogProvider workspaceId={workspaceId} skills={skills}>
-      <div className="flex h-full flex-col bg-bg">
-        <AppNav
-          workspace={workspace.data}
-          workspaces={workspaceList}
-          onOpenWorkspaces={reloadWorkspaces}
-          info={info.data}
-          infoError={info.error}
-          runningWorkspaceIds={runningWorkspaceIds}
-          hasSidebar
-          chatsToggle={{
-            isOpen: isSidebarOpen,
-            onToggle: () => setIsSidebarOpen((open) => !open),
-          }}
-        />
-        <div
-          // One row; Preferences is at the bottom of the workspace sidebar (or the chats drawer).
-          className={`panel-grid grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:transition-[grid-template-columns] lg:duration-300 lg:ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${columns}`}
-          style={panelStyle}
-        >
-          <ChatSidebar
-            isOpen={isSidebarOpen}
-            isCollapsed={isSidebarCollapsed}
-            onCollapse={() => setIsSidebarCollapsed(true)}
-            onClose={() => setIsSidebarOpen(false)}
-            width={sidebarWidth}
-            workspaceId={workspaceId}
+      <OpenSettingsPageContext.Provider value={openSettings}>
+        <div className="flex h-full flex-col bg-bg">
+          <AppNav
             workspace={workspace.data}
             workspaces={workspaceList}
             onOpenWorkspaces={reloadWorkspaces}
             info={info.data}
             infoError={info.error}
-            chats={chats.data}
-            chatsError={chats.error}
-            activeChatId={chatId}
-            runningChatIds={runningChatIds}
             runningWorkspaceIds={runningWorkspaceIds}
-            onNewChat={startNewChat}
-            onRenamed={onRenamed}
-            onDeleted={onDeleted}
-            customize={
-              <CustomizeNav
-                data={customizeData}
-                active={customizePage}
-                onOpen={toggleCustomize}
-              />
-            }
+            hasSidebar
+            chatsToggle={{
+              isOpen: isSidebarOpen,
+              onToggle: () => setIsSidebarOpen((open) => !open),
+            }}
           />
-          <div className="flex min-h-0 min-w-0 flex-col bg-surface">
-            <ChatHeader
-              title={chatId ? (chatTitle ?? 'Chat') : 'New chat'}
-              tabs={centerTabs}
-              tab={customizePage ? null : shownCenterTab}
-              onTab={selectCenterTab}
-              gitChanges={gitChanges}
-              isPanelShown={isPanelShown}
-              onTogglePanel={togglePanel}
-              onShowSidebar={isSidebarCollapsed ? () => setIsSidebarCollapsed(false) : undefined}
-            />
-            {customizePage ? (
-              <div data-panel-body className="min-h-0 flex-1 overflow-hidden bg-surface">
-                <CustomizeView
-                  workspaceId={workspaceId}
-                  workspace={workspace}
-                  section={customizePage}
-                  onSection={openCustomize}
+          <div
+            // One row; Preferences is at the bottom of the workspace sidebar (or the chats drawer).
+            className={`panel-grid grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:transition-[grid-template-columns] lg:duration-300 lg:ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${columns}`}
+            style={panelStyle}
+          >
+            <ChatSidebar
+              isOpen={isSidebarOpen}
+              isCollapsed={isSidebarCollapsed}
+              onCollapse={() => setIsSidebarCollapsed(true)}
+              onClose={() => setIsSidebarOpen(false)}
+              width={sidebarWidth}
+              workspaceId={workspaceId}
+              workspace={workspace.data}
+              workspaces={workspaceList}
+              onOpenWorkspaces={reloadWorkspaces}
+              info={info.data}
+              infoError={info.error}
+              chats={chats.data}
+              chatsError={chats.error}
+              activeChatId={chatId}
+              runningChatIds={runningChatIds}
+              runningWorkspaceIds={runningWorkspaceIds}
+              onNewChat={startNewChat}
+              onRenamed={onRenamed}
+              onDeleted={onDeleted}
+              customize={
+                <CustomizeNav
                   data={customizeData}
-                  memories={memories}
-                  skills={skills}
-                  isBusy={isWorkspaceBusy}
-                  instructions={{
-                    draft: instructionsDraft,
-                    onDraftChange: setInstructionsDraft,
-                  }}
+                  active={shownPage && isCustomizePage(shownPage) ? shownPage : null}
+                  onOpen={openPage}
                 />
-              </div>
-            ) : (
-              shownCenterTab !== 'chat' && (
+              }
+            />
+            <div className="flex min-h-0 min-w-0 flex-col bg-surface">
+              <ChatHeader
+                title={chatId ? (chatTitle ?? 'Chat') : 'New chat'}
+                tabs={centerTabs}
+                tab={isFixedShown ? shownCenterTab : null}
+                onTab={selectCenterTab}
+                pages={openPages.map((page) => ({ page, isDirty: isPageDirty(page) }))}
+                activePage={shownPage}
+                onSelectPage={(page) => setSelected({ kind: 'page', page })}
+                onClosePage={closePage}
+                files={openFiles.files.map(({ path, isDirty }) => ({ path, isDirty }))}
+                activeFile={shownFile}
+                onSelectFile={(path) => setSelected({ kind: 'file', path })}
+                onCloseFile={closeFileTab}
+                gitChanges={gitChanges}
+                isPanelShown={isPanelShown}
+                onTogglePanel={togglePanel}
+                onShowSidebar={isSidebarCollapsed ? () => setIsSidebarCollapsed(false) : undefined}
+              />
+              {/* Every open page stays mounted (just hidden), so its unsaved edits and scroll survive. */}
+              {openPages.map((page) => {
+                const isShown = page === shownPage;
+                return (
+                  <div
+                    key={page}
+                    id={isShown ? 'center-body' : undefined}
+                    role="tabpanel"
+                    aria-labelledby={pageTabId(page)}
+                    hidden={!isShown}
+                    data-panel-body
+                    className={`min-h-0 flex-1 bg-surface ${
+                      isCustomizePage(page) ? 'overflow-hidden' : 'overflow-y-auto'
+                    } ${isShown ? 'block' : 'hidden'}`}
+                  >
+                    {isCustomizePage(page) ? (
+                      <CustomizeView
+                        workspaceId={workspaceId}
+                        workspace={workspace}
+                        section={page}
+                        onSection={openPage}
+                        data={customizeData}
+                        memories={memories}
+                        skills={skills}
+                        isBusy={isWorkspaceBusy}
+                        instructions={{
+                          draft: instructionsDraft,
+                          onDraftChange: setInstructionsDraft,
+                        }}
+                      />
+                    ) : (
+                      <SettingsPageTab
+                        page={page}
+                        workspaceId={workspaceId}
+                        setPageDirty={setPageDirty}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+              {isFixedShown && shownCenterTab !== 'chat' && (
                 <div
                   id="center-body"
                   role="tabpanel"
@@ -420,110 +547,185 @@ export function ChatScreen({
                     <NotesPanel workspaceId={workspaceId} notes={notes} />
                   )}
                 </div>
-              )
-            )}
-            {/* Kept mounted (just hidden) behind the other tabs, so a draft and the scroll stay put. */}
-            <div
-              id={isChatShown ? 'center-body' : undefined}
-              role="tabpanel"
-              aria-labelledby="center-tab-chat"
-              hidden={!isChatShown}
-              className={`min-h-0 min-w-0 flex-1 flex-col ${isChatShown ? 'flex' : 'hidden'}`}
-            >
-              <ChatView
-                workspaceId={workspaceId}
-                chatKey={chatId ?? 'new'}
-                state={conversation.state}
-                workspace={workspace.data}
-                showWorkspaceName={
-                  workspaceList.length > 1 ||
-                  (workspaceName !== undefined && workspaceName !== 'Default')
-                }
-                isBusy={isBusy}
-                isLoading={conversation.isLoading}
-                isRunningElsewhere={conversation.isRunningElsewhere}
-                hasModel={choice.model !== null}
-                modelControls={
-                  <div className="flex min-w-0 items-center gap-0.5">
-                    <ModelControls
-                      models={models.data}
-                      choice={choice}
-                      helpers={helpers}
-                      disabled={isBusy}
-                      onChooseModel={(id) => {
-                        chooseModel(id);
-                        saveSettings({ modelId: id });
-                      }}
-                      onChooseEffort={(effort) => {
-                        chooseEffort(effort);
-                        saveSettings({ reasoningEffort: effort });
-                      }}
-                    />
-                    {/* Only when the agent asks first (Settings → Agent: approvals "ask"). */}
-                    {info.data?.approval === 'ask' && (
-                      <AutoApproveToggle
-                        isOn={autoApprove}
-                        onChange={(isOn) => {
-                          setAutoApprove(isOn);
-                          saveSettings({ autoApprove: isOn });
-                          conversation
-                            .changeAutoApprove(isOn)
-                            .catch((cause: unknown) =>
-                              toast(errorMessage(cause, "Couldn't change Auto-approve."), 'error'),
-                            );
+              )}
+              {/* Every open file stays mounted (just hidden), so its draft, undo and scroll survive. */}
+              {openFiles.files.map((open, index) => {
+                const isShown = isFileShown && open.path === shownFile;
+                return (
+                  <div
+                    key={open.path}
+                    id={isShown ? 'center-body' : undefined}
+                    role="tabpanel"
+                    aria-labelledby={fileTabId(index)}
+                    hidden={!isShown}
+                    className={`min-h-0 flex-1 overflow-hidden bg-surface ${isShown ? 'flex flex-col' : 'hidden'}`}
+                  >
+                    <OpenFileTab open={open} isActive={isShown} openFiles={openFiles} />
+                  </div>
+                );
+              })}
+              {/* Kept mounted (just hidden) behind the other tabs, so a draft and the scroll stay put. */}
+              <div
+                id={isChatShown ? 'center-body' : undefined}
+                role="tabpanel"
+                aria-labelledby="center-tab-chat"
+                hidden={!isChatShown}
+                className={`min-h-0 min-w-0 flex-1 flex-col ${isChatShown ? 'flex' : 'hidden'}`}
+              >
+                <ChatView
+                  workspaceId={workspaceId}
+                  chatKey={chatId ?? 'new'}
+                  state={conversation.state}
+                  workspace={workspace.data}
+                  showWorkspaceName={
+                    workspaceList.length > 1 ||
+                    (workspaceName !== undefined && workspaceName !== 'Default')
+                  }
+                  isBusy={isBusy}
+                  isLoading={conversation.isLoading}
+                  isRunningElsewhere={conversation.isRunningElsewhere}
+                  hasModel={choice.model !== null}
+                  modelControls={
+                    <div className="flex min-w-0 items-center gap-0.5">
+                      <ModelControls
+                        models={models.data}
+                        choice={choice}
+                        helpers={helpers}
+                        disabled={isBusy}
+                        onChooseModel={(id) => {
+                          chooseModel(id);
+                          saveSettings({ modelId: id });
+                        }}
+                        onChooseEffort={(effort) => {
+                          chooseEffort(effort);
+                          saveSettings({ reasoningEffort: effort });
                         }}
                       />
-                    )}
-                  </div>
-                }
-                onSend={(text, attachments, options) =>
-                  void conversation.send(text, {
-                    attachments,
-                    voice: options?.voice,
-                    autoApprove: info.data?.approval === 'ask' && autoApprove,
-                    modelId: choice.model?.id,
-                    reasoningEffort:
-                      (choice.model?.supportsReasoning && choice.effort) || undefined,
-                  })
-                }
-                onSteer={(text) => void conversation.steer(text)}
-                queued={conversation.queued}
-                restoreDraft={conversation.returned}
-                onImprove={(text) =>
-                  improvePrompt({
-                    text,
-                    workspaceId,
-                    modelId: choice.model?.id,
-                    reasoningEffort:
-                      (choice.model?.supportsReasoning && choice.effort) || undefined,
-                  })
-                }
-                onStop={() => void conversation.stop()}
-                isStopping={conversation.isStopping}
-                onDecide={(approvalId, allow) => void conversation.decide(approvalId, allow)}
-                onAnswer={(questionId, answer) => void conversation.answer(questionId, answer)}
-                onReload={() => {
-                  conversation.reload();
-                  reloadChats();
-                }}
-                onEditInstructions={() => openCustomize('instructions')}
-              />
+                      {/* Only when the agent asks first (Settings → Agent: approvals "ask"). */}
+                      {info.data?.approval === 'ask' && (
+                        <AutoApproveToggle
+                          isOn={autoApprove}
+                          onChange={(isOn) => {
+                            setAutoApprove(isOn);
+                            saveSettings({ autoApprove: isOn });
+                            conversation
+                              .changeAutoApprove(isOn)
+                              .catch((cause: unknown) =>
+                                toast(
+                                  errorMessage(cause, "Couldn't change Auto-approve."),
+                                  'error',
+                                ),
+                              );
+                          }}
+                        />
+                      )}
+                    </div>
+                  }
+                  onSend={(text, attachments, options) =>
+                    void conversation.send(text, {
+                      attachments,
+                      voice: options?.voice,
+                      autoApprove: info.data?.approval === 'ask' && autoApprove,
+                      modelId: choice.model?.id,
+                      reasoningEffort:
+                        (choice.model?.supportsReasoning && choice.effort) || undefined,
+                    })
+                  }
+                  onSteer={(text) => void conversation.steer(text)}
+                  queued={conversation.queued}
+                  restoreDraft={conversation.returned}
+                  onImprove={(text) =>
+                    improvePrompt({
+                      text,
+                      workspaceId,
+                      modelId: choice.model?.id,
+                      reasoningEffort:
+                        (choice.model?.supportsReasoning && choice.effort) || undefined,
+                    })
+                  }
+                  onStop={() => void conversation.stop()}
+                  isStopping={conversation.isStopping}
+                  onDecide={(approvalId, allow) => void conversation.decide(approvalId, allow)}
+                  onAnswer={(questionId, answer) => void conversation.answer(questionId, answer)}
+                  onReload={() => {
+                    conversation.reload();
+                    reloadChats();
+                  }}
+                  onEditInstructions={() => openPage('instructions')}
+                />
+              </div>
             </div>
+            <SidePanel
+              tab={tab}
+              onTab={selectTab}
+              workspaceId={workspaceId}
+              files={files}
+              width={panelWidth}
+              isDrawerOpen={isPanelDrawerOpen}
+              isCollapsed={isPanelCollapsed}
+              isBusy={isWorkspaceBusy}
+              onCloseDrawer={() => setIsPanelDrawerOpen(false)}
+              onHide={togglePanel}
+              onOpenFile={openFileTab}
+            />
           </div>
-          <SidePanel
-            tab={tab}
-            onTab={selectTab}
-            workspaceId={workspaceId}
-            files={files}
-            width={panelWidth}
-            isDrawerOpen={isPanelDrawerOpen}
-            isCollapsed={isPanelCollapsed}
-            isBusy={isWorkspaceBusy}
-            onCloseDrawer={() => setIsPanelDrawerOpen(false)}
-            onHide={togglePanel}
-          />
         </div>
-      </div>
+      </OpenSettingsPageContext.Provider>
     </SkillDialogProvider>
+  );
+}
+
+/**
+ * One open file's editor, with callbacks bound to its path. They are memoized because the editor
+ * reports its dirty state from an effect that depends on the callback.
+ */
+function OpenFileTab({
+  open,
+  isActive,
+  openFiles: { saveFile, reloadFile, setDirty },
+}: {
+  open: OpenFile;
+  isActive: boolean;
+  openFiles: OpenFiles;
+}) {
+  const { path } = open;
+  const onSave = useCallback(
+    (content: string, baseVersion?: string) => saveFile(path, content, baseVersion),
+    [saveFile, path],
+  );
+  const onReload = useCallback(() => reloadFile(path), [reloadFile, path]);
+  const onDirtyChange = useCallback(
+    (isDirty: boolean) => setDirty(path, isDirty),
+    [setDirty, path],
+  );
+  return (
+    <FileEditorTab
+      openFile={open}
+      isActive={isActive}
+      onSave={onSave}
+      onReload={onReload}
+      onDirtyChange={onDirtyChange}
+    />
+  );
+}
+
+/** A settings page's view, with its dirty callback bound to the page (memoized, as for files). */
+function SettingsPageTab({
+  page,
+  workspaceId,
+  setPageDirty,
+}: {
+  page: 'workspace-settings' | 'agent-settings';
+  workspaceId: string;
+  setPageDirty: (page: PageTab, isDirty: boolean) => void;
+}) {
+  const onDirtyChange = useCallback(
+    (isDirty: boolean) => setPageDirty(page, isDirty),
+    [setPageDirty, page],
+  );
+  return page === 'workspace-settings' ? (
+    <WorkspaceSettingsView workspaceId={workspaceId} onDirtyChange={onDirtyChange} />
+  ) : (
+    <AgentSettingsView workspaceId={workspaceId} onDirtyChange={onDirtyChange} />
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   APPROVAL_MODES,
@@ -170,8 +170,21 @@ const SECTION_ORDER: readonly SectionId[] = ['permissions', 'planning', 'limits'
  * Laid out as a list of sections on the left, each showing what it's set to now, and one
  * section open at a time on the right, so the page fits without a long scroll.
  */
-export function AgentSettingsPage() {
-  const { workspaceId } = useParams();
+
+type EmbedOptions = { workspaceId: string; onDirtyChange?: (isDirty: boolean) => void };
+
+/** The form's buttons in a sticky bar under it, for when it's embedded (no header slot). */
+function InlineActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3">
+      {children}
+    </div>
+  );
+}
+
+export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
+  const params = useParams();
+  const workspaceId = embed?.workspaceId ?? params.workspaceId;
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -216,6 +229,15 @@ export function AgentSettingsPage() {
     };
   }, [workspaceId]);
 
+  // Embedded: tell the host when the form has unsaved changes (above the early returns).
+  const onDirtyChange = useRef(embed?.onDirtyChange);
+  onDirtyChange.current = embed?.onDirtyChange;
+  const hasChanges =
+    saved !== null && draft !== null && JSON.stringify(toDraft(saved)) !== JSON.stringify(draft);
+  useEffect(() => {
+    onDirtyChange.current?.(hasChanges);
+  }, [hasChanges]);
+
   if (!workspaceId) return <Navigate to="/" replace />;
 
   if (!draft || !saved) {
@@ -253,6 +275,7 @@ export function AgentSettingsPage() {
     logLevel: draft.logLevel,
   });
   const isDirty = JSON.stringify(savedDraft) !== JSON.stringify(draft);
+  const Actions = embed ? InlineActions : FormActions;
   const isDefault = JSON.stringify(defaults) === JSON.stringify(draft);
   const changeCount = FIELDS.filter((key) => isField(key) && isChanged(key)).length;
 
@@ -564,7 +587,7 @@ export function AgentSettingsPage() {
         </div>
       </form>
 
-      <FormActions>
+      <Actions>
         <Button
           variant="plain"
           className="mr-auto"
@@ -580,7 +603,19 @@ export function AgentSettingsPage() {
         {isDirty && (
           <span className="text-[12px] text-ink-3">{plural(changeCount, 'unsaved change')}</span>
         )}
-        <Button onClick={() => navigate(backTo)}>{isDirty ? 'Cancel' : 'Back'}</Button>
+        {embed ? (
+          <Button
+            disabled={!isDirty || isSaving}
+            onClick={() => {
+              setDraft(savedDraft);
+              setErrors({});
+            }}
+          >
+            Revert
+          </Button>
+        ) : (
+          <Button onClick={() => navigate(backTo)}>{isDirty ? 'Cancel' : 'Back'}</Button>
+        )}
         <Button
           variant="primary"
           type="submit"
@@ -590,7 +625,7 @@ export function AgentSettingsPage() {
           {isSaving && <Spinner size={13} />}
           {isSaving ? 'Saving…' : 'Save'}
         </Button>
-      </FormActions>
+      </Actions>
     </div>
   );
 }

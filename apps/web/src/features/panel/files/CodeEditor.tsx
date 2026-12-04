@@ -1,4 +1,4 @@
-// The file editor (CodeMirror 6), lazy-loaded by FilePreview when the user clicks Edit, so
+// The file editor (CodeMirror 6), lazy-loaded by the file views only when a file is edited, so
 // the editor and its language modes stay out of the main bundle.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -10,8 +10,14 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState } from '@codemirror/state';
+import {
+  SearchQuery,
+  highlightSelectionMatches,
+  search,
+  searchKeymap,
+  setSearchQuery,
+} from '@codemirror/search';
+import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
 import {
   EditorView,
   drawSelection,
@@ -96,6 +102,44 @@ const THEME = EditorView.theme({
   },
 });
 
+/** Where to put the cursor: a new `seq` jumps again, even to the same place. */
+export interface EditorJump {
+  /** 1-based; past the end means the last line */
+  line?: number;
+  /** selected on that line (or first in the file), and put in the search box */
+  query?: string;
+  seq: number;
+}
+
+/** Selects `jump`'s match (or the start of its line) and scrolls it to the middle. */
+function applyJump(editor: EditorView, jump: EditorJump) {
+  const doc = editor.state.doc;
+  const query = jump.query ?? '';
+  const needle = query.toLowerCase();
+  let anchor = 0;
+  let head = 0;
+  if (jump.line !== undefined) {
+    const line = doc.line(Math.min(Math.max(1, jump.line), doc.lines));
+    const at = needle ? line.text.toLowerCase().indexOf(needle) : -1;
+    anchor = at >= 0 ? line.from + at : line.from;
+    head = at >= 0 ? anchor + query.length : anchor;
+  } else if (needle) {
+    const at = doc.toString().toLowerCase().indexOf(needle);
+    if (at >= 0) {
+      anchor = at;
+      head = at + query.length;
+    }
+  }
+  editor.dispatch({
+    selection: EditorSelection.single(anchor, head),
+    // The search box (⌘F) opens with the query, and F3 / ⌘G steps through its matches.
+    effects: [
+      EditorView.scrollIntoView(head, { y: 'center' }),
+      ...(query ? [setSearchQuery.of(new SearchQuery({ search: query }))] : []),
+    ],
+  });
+}
+
 /**
  * Edits `initial` in place. Tells the parent about every change (`onChange`) and asks it to
  * save on ⌘S / Ctrl+S. Remount it (a new `key`) to load other text.
@@ -106,6 +150,8 @@ export function CodeEditor({
   isWrapped,
   onChange,
   onSave,
+  jump,
+  isActive = true,
 }: {
   initial: string;
   /** the file's path: picks the language */
@@ -113,6 +159,10 @@ export function CodeEditor({
   isWrapped: boolean;
   onChange: (text: string) => void;
   onSave: () => void;
+  /** moves the cursor there on mount and whenever its `seq` changes */
+  jump?: EditorJump;
+  /** false while kept mounted but hidden (a background tab): no focus, jumps wait */
+  isActive?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -168,7 +218,6 @@ export function CodeEditor({
       }),
     });
     view.current = editor;
-    editor.focus();
 
     // The language mode loads on its own (one small chunk per language).
     let isCurrent = true;
@@ -185,6 +234,21 @@ export function CodeEditor({
       view.current = null;
     };
   }, []);
+
+  // A hidden editor can't measure itself, so it jumps (and takes focus) once it's shown.
+  const jumpedSeq = useRef<number | null>(null);
+  const jumpSeq = jump?.seq;
+  const jumpLine = jump?.line;
+  const jumpQuery = jump?.query;
+  useEffect(() => {
+    const editor = view.current;
+    if (!editor || !isActive) return;
+    if (jumpSeq !== undefined && jumpedSeq.current !== jumpSeq) {
+      jumpedSeq.current = jumpSeq;
+      applyJump(editor, { line: jumpLine, query: jumpQuery, seq: jumpSeq });
+    }
+    editor.focus();
+  }, [isActive, jumpSeq, jumpLine, jumpQuery]);
 
   useEffect(() => {
     view.current?.dispatch({

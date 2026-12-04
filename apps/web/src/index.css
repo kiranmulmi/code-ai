@@ -698,15 +698,6 @@
   font-weight: 700;
 }
 
-/* File preview search (FilePreview, CSS Custom Highlight API). */
-::highlight(preview-match) {
-  background-color: var(--search-match);
-}
-::highlight(preview-current) {
-  background-color: var(--search-current);
-  color: var(--ink);
-}
-
 /* ---- Motion -------------------------------------------------------------------------------
    The animate-* utilities (tailwind.config.js) do the entrances; these add the small things
    that apply everywhere. In the base layer, so a component's own classes still win. Every

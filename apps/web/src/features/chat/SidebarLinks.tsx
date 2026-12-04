@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import type { AppInfo } from '@app/shared';
 import { Badge } from '../../components/Badge';
 import { ThemeToggle } from '../../layout/ThemeToggle';
+import { useOpenSettingsPage, type SettingsPage } from '../../layout/openSettingsPage';
 import { errorMessage } from '../../lib/api';
 import { BrainIcon, GearIcon, InstallIcon, PlusIcon, WarnIcon } from '../../lib/icons';
 import { useInstallApp } from '../../lib/installApp';
@@ -10,13 +11,41 @@ import { useToast } from '../../lib/toast';
 
 const ROW = 'flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-ink-2';
 
-function SidebarLink({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+function SidebarLink({
+  to,
+  icon,
+  label,
+  page,
+}: {
+  to: string;
+  icon: ReactNode;
+  label: string;
+  /** In the chat screen, opens this page as a center tab instead of navigating to `to`. */
+  page?: SettingsPage;
+}) {
   const { pathname } = useLocation();
+  const openSettings = useOpenSettingsPage();
   const iconBox = (
     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
       {icon}
     </span>
   );
+  if (page && openSettings) {
+    const isActive = openSettings.active === page;
+    return (
+      <button
+        type="button"
+        onClick={() => openSettings.open(page)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13px] font-medium transition-colors ${
+          isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-subtle hover:text-ink'
+        }`}
+      >
+        {iconBox}
+        <span className="min-w-0 truncate">{label}</span>
+      </button>
+    );
+  }
   return (
     <Link
       to={to}
@@ -113,11 +142,13 @@ export function SidebarLinks({
             to={`/workspaces/${workspaceId}/settings`}
             icon={<GearIcon size={12} />}
             label="Workspace settings"
+            page="workspace-settings"
           />
           <SidebarLink
             to={`/workspaces/${workspaceId}/agent-settings`}
             icon={<BrainIcon size={12} />}
             label="Agent settings"
+            page="agent-settings"
           />
         </>
       )}

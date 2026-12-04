@@ -12,6 +12,7 @@ import {
   PanelIcon,
   SearchIcon,
 } from '../../lib/icons';
+import { useOpenSettingsPage } from '../../layout/openSettingsPage';
 import { WorkspaceSwitcher } from '../workspaces/WorkspaceSwitcher';
 import { ChatList } from './ChatList';
 import { AccountMenu } from '../auth/AccountMenu';
@@ -36,21 +37,46 @@ function WorkspaceSettingsRow({
   icon: ReactNode;
 }) {
   const to = `/workspaces/${workspace.id}/${page}`;
-  const isOpen = useLocation().pathname.replace(/\/+$/, '') === to;
+  const isRouteOpen = useLocation().pathname.replace(/\/+$/, '') === to;
+  const openSettings = useOpenSettingsPage();
+  const tab = page === 'settings' ? 'workspace-settings' : 'agent-settings';
+  const iconBox = (
+    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
+      {icon}
+    </span>
+  );
+  const rowClass = (isActive: boolean) =>
+    `flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium transition-colors ${
+      isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-subtle hover:text-ink'
+    }`;
 
+  // In the chat screen the page opens as a center tab.
+  if (openSettings) {
+    const isActive = openSettings.active === tab;
+    return (
+      <button
+        type="button"
+        onClick={() => openSettings.open(tab)}
+        aria-current={isActive ? 'page' : undefined}
+        title={label}
+        className={`${rowClass(isActive)} w-full text-left`}
+      >
+        {iconBox}
+        <span className="min-w-0 truncate">{label}</span>
+      </button>
+    );
+  }
+
+  const isOpen = isRouteOpen;
   return (
     <Link
       to={isOpen ? `/workspaces/${workspace.id}` : to}
       aria-label={isOpen ? `Close ${label.toLowerCase()}` : label}
       aria-current={isOpen ? 'page' : undefined}
       title={isOpen ? 'Back to the chat' : label}
-      className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium transition-colors ${
-        isOpen ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-subtle hover:text-ink'
-      }`}
+      className={rowClass(isOpen)}
     >
-      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
-        {icon}
-      </span>
+      {iconBox}
       <span className="min-w-0 truncate">{label}</span>
     </Link>
   );
