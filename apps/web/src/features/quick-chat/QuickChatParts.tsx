@@ -192,7 +192,7 @@ export function EmptyState({
             {useWeb
               ? 'Answers from the web, with sources.'
               : 'Web search is off: answers come from the model alone.'}{' '}
-            Not tied to a workspace, and gone when you close it.
+            Not tied to a workspace, and kept until you start a new chat.
             {modelName ? ` Using ${modelName}.` : ''}
           </p>
         </div>

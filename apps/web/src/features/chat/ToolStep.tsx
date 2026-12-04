@@ -8,8 +8,9 @@ import {
   CrossIcon,
   FileTintIcon,
 } from '../../lib/icons';
-import type { SubagentActivity, ToolItem } from './conversation';
-import { TimelineEntry } from './Timeline';
+import type { SubagentActivity, SubagentItem, TextItem, ToolItem } from './conversation';
+import { Timeline, TimelineEntry } from './Timeline';
+import { NarrationEntry } from './TimelineItems';
 import { toolIcon } from './toolIcon';
 import { FAMILY_COLOR, toolMeta } from './toolMeta';
 import { ToolDetails } from './ToolDetails';
@@ -109,38 +110,42 @@ export function ToolSteps({ items }: { items: readonly ToolItem[] }) {
   );
 }
 
-/** delegate_task: the sub-agent's own calls, as a small nested list under the step. */
+/** A sub-agent's flow cut into blocks: runs of calls, and the text between them. */
+function subagentBlocks(flow: readonly SubagentItem[]): (ToolItem[] | TextItem)[] {
+  const blocks: (ToolItem[] | TextItem)[] = [];
+  for (const item of flow) {
+    const last = blocks.at(-1);
+    if (item.kind === 'text') blocks.push(item);
+    else if (Array.isArray(last)) last.push(item);
+    else blocks.push([item]);
+  }
+  return blocks;
+}
+
+/**
+ * delegate_task: the sub-agent's own work under the step, laid out like the agent's timeline
+ * (its narration as prose, its calls as steps) behind a rail that marks it as the sub-agent's.
+ */
 function SubagentSteps({ activity }: { activity: SubagentActivity }) {
-  if (!activity.tools.length && !activity.status) return null;
+  const blocks = useMemo(() => subagentBlocks(activity.flow), [activity.flow]);
+  if (!activity.flow.length && !activity.status) return null;
   return (
-    <div className="flex flex-col gap-0.5 rounded-lg border border-line-2 bg-subtle px-2.5 py-2">
-      {activity.tools.map((tool) => {
-        const meta = toolMeta(tool.name, tool.args);
-        const Icon = toolIcon(tool.name);
-        const color = tool.state === 'error' ? 'var(--danger)' : FAMILY_COLOR[meta.family];
-        return (
-          <div key={tool.id} className="flex h-6 items-center gap-2 text-[11.5px]">
-            <span
-              className="grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border"
-              style={tint(color)}
-            >
-              {tool.state === 'error' ? <CrossIcon size={9} /> : <Icon size={9} />}
-            </span>
-            <span
-              className={`shrink-0 font-semibold ${tool.state === 'running' ? RUNNING_TEXT : 'text-ink-2'}`}
-            >
-              {meta.label}
-            </span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-3">
-              {meta.target || stepSummary(tool.args).text}
-            </span>
-          </div>
-        );
-      })}
+    <div className="flex flex-col gap-1.5 border-l-2 border-line-2 pl-3">
+      {blocks.length > 0 && (
+        <Timeline>
+          {blocks.map((block) =>
+            Array.isArray(block) ? (
+              <ToolSteps key={block[0]?.key} items={block} />
+            ) : (
+              <NarrationEntry key={block.key} item={block} isClamped />
+            ),
+          )}
+        </Timeline>
+      )}
       {activity.status && (
-        <div className="flex h-6 items-center gap-2 text-[11.5px] text-ink-3">
-          <span aria-hidden className="live-dot scale-75" />
-          {activity.status}
+        <div className="flex min-w-0 items-center gap-2 px-1 text-[12px] text-ink-3">
+          <span aria-hidden className="live-dot shrink-0 scale-75" />
+          <span className="min-w-0 truncate">{activity.status}</span>
         </div>
       )}
     </div>
@@ -195,9 +200,7 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
               </span>
             )}
             {target && (
-              <span className="min-w-0 truncate font-mono text-[11.5px] text-ink-3">
-                {target}
-              </span>
+              <span className="min-w-0 truncate font-mono text-[11.5px] text-ink-3">{target}</span>
             )}
           </span>
           {reason && (
@@ -221,7 +224,7 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
         </span>
       </button>
       {item.subagent && (
-        <div className="pb-1.5 pl-[38px] pr-2">
+        <div className="pb-1.5 pl-[18px] pr-2 pt-0.5">
           <SubagentSteps activity={item.subagent} />
         </div>
       )}

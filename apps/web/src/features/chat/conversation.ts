@@ -49,13 +49,13 @@ export type ToolItem = {
 
 /** A sub-agent's work, shown inside its delegate_task step. */
 export type SubagentActivity = {
-  /** its tool calls (plan tools left out) */
-  tools: SubagentTool[];
-  /** what it's doing now, e.g. "Running read_file…"; null once it ends */
+  /** what it did, in order: its tool calls (plan tools left out) and the text between them */
+  flow: SubagentItem[];
+  /** what it's doing now, e.g. "Reading src/app.ts"; null once it ends */
   status: string | null;
 };
 
-export type SubagentTool = { id: string; name: string; args: string; state: ToolState };
+export type SubagentItem = ToolItem | TextItem;
 
 export type ApprovalState = 'pending' | 'sending' | 'allowed' | 'denied';
 
@@ -551,7 +551,12 @@ class Draft {
       return;
     }
     if (item?.kind !== 'tool') return;
-    const subagent = item.subagent && { ...item.subagent, status: null };
+    const subagent = item.subagent && {
+      flow: item.subagent.flow.map((entry) =>
+        entry.kind === 'text' && entry.isOpen ? { ...entry, isOpen: false } : entry,
+      ),
+      status: null,
+    };
     flow[index] = {
       ...item,
       state: ok ? 'ok' : 'error',
@@ -567,7 +572,7 @@ class Draft {
     const index = flow.findIndex((item) => item.kind === 'tool' && item.callId === callId);
     const item = flow[index];
     if (item?.kind !== 'tool') return;
-    const next = subagentActivity(item.subagent ?? { tools: [], status: 'Starting…' }, event);
+    const next = subagentActivity(item.subagent ?? { flow: [], status: 'Starting…' }, event);
     if (next !== item.subagent) flow[index] = { ...item, subagent: next };
   }
 
@@ -745,31 +750,65 @@ function fromHistory(detail: ChatDetail): ConversationState {
   });
 }
 
+/** The sub-agent's live line for a call: a command's reason says more than the command. */
+function subagentStatus(name: string, args: string): string {
+  if (name === 'run_command') {
+    const reason = parseArgs(args).reason;
+    if (typeof reason === 'string' && reason.trim()) return reason.trim();
+  }
+  return describeActivity(name, args);
+}
+
 /** A sub-agent's work after one of its events; the same object when nothing shows changed. */
 export function subagentActivity(current: SubagentActivity, event: AgentEvent): SubagentActivity {
   switch (event.type) {
-    case 'tool_call':
+    case 'tool_call': {
       if (PLAN_TOOL_NAMES.has(event.name)) return current;
-      return {
-        tools: [
-          ...current.tools,
-          { id: event.id, name: event.name, args: event.args, state: 'running' },
-        ],
-        status: describeActivity(event.name, event.args),
-      };
-    case 'tool_result':
-      return {
-        ...current,
-        tools: current.tools.map((tool) =>
-          tool.id === event.id ? { ...tool, state: event.ok ? 'ok' : 'error' } : tool,
-        ),
-      };
+      // A call closes the text before it, which stays as the sub-agent's narration.
+      const flow = current.flow.map((item) =>
+        item.kind === 'text' && item.isOpen ? { ...item, isOpen: false, isInterim: true } : item,
+      );
+      flow.push({
+        kind: 'tool',
+        key: `s${event.id}`,
+        callId: event.id,
+        name: event.name,
+        args: event.args,
+        state: 'running',
+        result: '',
+      });
+      return { flow, status: subagentStatus(event.name, event.args) };
+    }
+    case 'tool_result': {
+      const index = current.flow.findIndex(
+        (item) => item.kind === 'tool' && item.callId === event.id,
+      );
+      const item = current.flow[index];
+      if (item?.kind !== 'tool') return current;
+      const flow = [...current.flow];
+      flow[index] = { ...item, state: event.ok ? 'ok' : 'error', result: event.preview };
+      return { ...current, flow };
+    }
     case 'model_call':
       return current.status === 'Working…' ? current : { ...current, status: 'Working…' };
-    case 'text_delta':
-      return current.status === 'Writing its report…'
-        ? current
-        : { ...current, status: 'Writing its report…' };
+    case 'text_delta': {
+      if (!event.text) return current;
+      const last = current.flow.at(-1);
+      const flow = [...current.flow];
+      if (last?.kind === 'text' && last.isOpen) {
+        flow[flow.length - 1] = { ...last, text: last.text + event.text };
+      } else {
+        flow.push({
+          kind: 'text',
+          key: `s${flow.length}t`,
+          text: event.text,
+          isOpen: true,
+          isInterim: false,
+          isError: false,
+        });
+      }
+      return { flow, status: 'Writing…' };
+    }
     default:
       return current;
   }

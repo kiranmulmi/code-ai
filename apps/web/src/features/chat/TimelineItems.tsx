@@ -1,25 +1,60 @@
+import { useState } from 'react';
 import { withoutSpokenTags, type PlanStep, type StepStatus } from '@app/shared';
 import { Markdown } from '../../components/Markdown';
-import { BulbIcon, CheckIcon, CrossIcon, DashIcon, FlagIcon } from '../../lib/icons';
+import {
+  BulbIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CrossIcon,
+  DashIcon,
+  FlagIcon,
+} from '../../lib/icons';
 import { STATUS_LABEL } from '../panel/plan/planState';
 import type { NoteItem, TextItem, ThoughtItem } from './conversation';
 import { thoughtDuration } from './ThoughtLine';
 import { TimelineEntry } from './Timeline';
 import { useSmoothText } from './useSmoothText';
 
-/** Text the agent wrote on its way to a tool call: its running commentary, as plain prose. */
-export function NarrationEntry({ item }: { item: TextItem }) {
+/** Longer narration than this folds when clamped. */
+const CLAMP_AFTER_CHARS = 360;
+
+/**
+ * Text the agent wrote on its way to a tool call: its running commentary, as plain prose.
+ * `isClamped` (a sub-agent's text, whose report is also the step's result) folds long text to
+ * a few lines with a toggle.
+ */
+export function NarrationEntry({
+  item,
+  isClamped = false,
+}: {
+  item: TextItem;
+  isClamped?: boolean;
+}) {
   const smooth = useSmoothText(withoutSpokenTags(item.text), item.isOpen);
+  const [isExpanded, setIsExpanded] = useState(false);
   if (!item.text.trim()) return null;
+  const canFold = isClamped && item.text.length > CLAMP_AFTER_CHARS;
+  const isFolded = canFold && !isExpanded;
   return (
     <TimelineEntry>
       <div
         className={`narration px-1 text-[13px] leading-[1.6] [overflow-wrap:anywhere] ${
           item.isOpen ? 'text-ink' : 'text-ink-2'
-        }`}
+        } ${isFolded ? 'max-h-[6.4em] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''}`}
       >
         <Markdown text={smooth.text} isStreaming={item.isOpen || smooth.isCatchingUp} />
       </div>
+      {canFold && (
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded((expanded) => !expanded)}
+          className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-md px-1 text-[12px] font-medium text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
+        >
+          {isExpanded ? 'Show less' : 'Show more'}
+          <ChevronDownIcon size={10} className={isExpanded ? 'rotate-180' : ''} />
+        </button>
+      )}
     </TimelineEntry>
   );
 }

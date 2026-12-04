@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -58,11 +59,13 @@ interface Live {
 
 /**
  * The open quick chat: a panel docked in the bottom-right corner (or widened with Expand).
- * Its messages live only in this component's state: closing the panel unmounts it, so the
- * conversation is gone and the next one starts fresh. Nothing is saved on the server either
- * (POST /v1/quick-chat). The model can search the web and read pages unless Web is off.
+ * Its messages live only in this component's state. Closing the panel only hides it (it stays
+ * mounted), so the conversation, the unsent draft and a reply still being written are all
+ * there when it opens again; only New chat clears them. Nothing is saved on the server either
+ * (POST /v1/quick-chat), so a page reload starts fresh. The model can search the web and read
+ * pages unless Web is off.
  */
-function QuickChatPanel({ onClose }: { onClose: () => void }) {
+function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const model = useQuickChatModel();
   // Only the reasoning effort comes from the chat's model picker; the model is the workspace's.
   const { choice } = useModelChoice();
@@ -77,19 +80,24 @@ function QuickChatPanel({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const isRunning = live !== null;
 
-  // Closing (unmounting) stops a reply in progress.
+  // Leaving the app (unmounting) stops a reply in progress; closing the panel doesn't.
   useEffect(() => () => running.current?.abort(), []);
-  useEffect(() => input.current?.focus(), []);
   useEffect(() => {
+    if (isOpen) input.current?.focus();
+  }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
-  }, [turns, live, error]);
+  }, [isOpen, turns, live, error]);
+  // Escape closes the panel, but only while it's open.
   useEffect(() => {
+    if (!isOpen) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [isOpen, onClose]);
   // The message box grows with what's typed, up to a few lines.
   useLayoutEffect(() => {
     const box = input.current;
@@ -208,7 +216,8 @@ function QuickChatPanel({ onClose }: { onClose: () => void }) {
     <section
       role="dialog"
       aria-label="Quick chat"
-      className={`fixed bottom-[5.5rem] right-5 z-[60] flex animate-dialog-in flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-dialog transition-[width,height] duration-300 ease-emphasized ${
+      hidden={!isOpen}
+      className={`fixed bottom-[5.5rem] right-5 z-[60] ${isOpen ? 'flex' : 'hidden'} animate-dialog-in flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-dialog transition-[width,height] duration-300 ease-emphasized ${
         isWide
           ? 'h-[min(820px,calc(100vh-7.5rem))] w-[min(760px,calc(100vw-2.5rem))]'
           : 'h-[min(640px,calc(100vh-7.5rem))] w-[min(420px,calc(100vw-2.5rem))]'
@@ -246,7 +255,7 @@ function QuickChatPanel({ onClose }: { onClose: () => void }) {
           >
             {isWide ? <CollapseIcon size={14} /> : <ExpandIcon size={14} />}
           </HeaderButton>
-          <HeaderButton onClick={onClose} label="Close (clears the chat)">
+          <HeaderButton onClick={onClose} label="Close (keeps the chat)">
             <CrossIcon size={14} />
           </HeaderButton>
         </div>
@@ -361,13 +370,15 @@ function HeaderButton({
 
 /**
  * A floating button in the bottom-right corner that opens the quick chat: a conversation with
- * a model outside any workspace, with web search, kept in memory only.
+ * a model outside any workspace, with web search, kept in memory only (until New chat).
  */
 export function QuickChat() {
   const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
   return createPortal(
     <>
-      {isOpen && <QuickChatPanel onClose={() => setIsOpen(false)} />}
+      {/* Always mounted, only hidden while closed, so the conversation lasts until New chat. */}
+      <QuickChatPanel isOpen={isOpen} onClose={close} />
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
