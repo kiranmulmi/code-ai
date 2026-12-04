@@ -12,9 +12,8 @@
 //
 //   You are the team's security auditor. …   (its role, added to its system prompt)
 //
-// The main agent can hand work to any of them with delegate_task, next to the built-in
-// specialists (researcher, coder, reviewer, writer, general); one with a built-in's name
-// replaces it. `description` is required: it is how the main agent picks. `tools` lists tool
+// The main agent can hand work to any of them with delegate_task, next to the hidden built-in
+// `general` (a plain sub-agent with every tool); one named `general` replaces it. `description` is required: it is how the main agent picks. `tools` lists tool
 // groups (files, commands, web, memory, plans); left out, it gets all of them. `read_only`
 // (default false) leaves out every tool that changes things. `model` is `subagent` (the
 // default: Settings → Agent → Sub-agent model) or `review` (the reviewer's model).
@@ -81,10 +80,7 @@ export class WorkspaceAgents {
     );
   }
 
-  /**
-   * For the Agents tab: the workspace's own specialists first, then the built-ins they don't
-   * replace, and the files that couldn't be used.
-   */
+  /** For the Agents tab: the workspace's own specialists and the files that couldn't be used. */
   async overview(): Promise<SpecialistList> {
     const own: SpecialistInfo[] = [];
     const problems: AgentFileProblem[] = [];
@@ -99,11 +95,8 @@ export class WorkspaceAgents {
         ...(builtInNames.has(read.specialist.name) ? { replacesBuiltIn: true } : {}),
       });
     }
-    const ownNames = new Set(own.map((s) => s.name));
-    const builtIns = BUILT_IN_SPECIALISTS.filter((s) => !ownNames.has(s.name)).map((s) =>
-      toInfo(s, true, null),
-    );
-    return { specialists: [...own, ...builtIns], problems };
+    // The built-in `general` is the hidden default, so it isn't listed.
+    return { specialists: own, problems };
   }
 
   /** One of the workspace's own specialists; null when there's none (or its file is broken). */

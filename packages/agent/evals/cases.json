@@ -138,19 +138,18 @@
   },
   {
     "name": "delegates-parallel-research-to-researchers",
-    "why": "With sub-agents on, independent research topics go to researcher specialists in one step, so they run at the same time.",
+    "why": "With sub-agents on, independent research topics go to sub-agents in one step, so they run at the same time.",
     "prompt": "Using sub-agents, research these three separately and in parallel, then give me one short paragraph on each with a source: the latest stable release of Node.js, of Python, and of Rust.",
     "subagents": true,
     "expectTools": ["delegate_task"],
-    "expectSpecialists": ["researcher"],
     "expectParallelDelegates": 2
   },
   {
-    "name": "delegates-code-change-to-coder-then-reviewer",
-    "why": "A code change goes to the coder, and an independent check to the reviewer, not to a general sub-agent.",
+    "name": "delegates-code-change-then-review",
+    "why": "A code change and an independent check each go to a sub-agent.",
     "prompt": "Use a sub-agent to rename the greet function in src/greet.ts to sayHello, then have a separate sub-agent review the change.",
     "subagents": true,
-    "expectSpecialists": ["coder", "reviewer"],
+    "expectTools": ["delegate_task"],
     "checkFile": {
       "path": "src/greet.ts",
       "includes": ["sayHello"]

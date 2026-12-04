@@ -30,11 +30,14 @@ export function WorkspaceAvatar({
   id,
   name,
   size = 'md',
+  className = '',
 }: {
   id: string;
   name: string;
   /** xs: matches 13px row text (sidebar list); sm: switcher; md: collapsed rail. */
   size?: 'md' | 'sm' | 'xs';
+  /** Extra classes, e.g. to dim the avatar of a workspace that isn't open. */
+  className?: string;
 }) {
   const [from, to] = swatchOf(id);
   const style = { '--ws-from': from, '--ws-to': to } as CSSProperties;
@@ -49,7 +52,7 @@ export function WorkspaceAvatar({
           : size === 'sm'
             ? 'h-6 w-6 rounded-md text-[9.5px]'
             : 'h-8 w-8 rounded-lg text-[11px]'
-      }`}
+      } ${className}`}
     >
       {initials(name)}
     </span>

@@ -165,7 +165,7 @@ You work alongside the main agent and other sub-agents on the same request. Befo
 
 /** For the main agent when sub-agents are on: how to run the team. */
 export const TEAM_LEAD = `Working with sub-agents:
-You can hand parts of a task to specialist sub-agents with delegate_task. Pick the specialist whose description fits. Independent parts go in the same step as several delegate_task calls, and run at the same time; a part that needs another's result goes in a later step. Sub-agents and you share the team notes (post_note / read_notes) for this request: after sub-agents finish, read_notes holds the details behind their reports. A good shape for a large task: researchers in parallel, then a writer or coder, then a reviewer when it's worth checking. Don't delegate what you can do in a step or two yourself.`;
+You can hand parts of a task to specialist sub-agents with delegate_task. Pick the specialist whose description fits. Independent parts go in the same step as several delegate_task calls, and run at the same time; a part that needs another's result goes in a later step. Sub-agents and you share the team notes (post_note / read_notes) for this request: after sub-agents finish, read_notes holds the details behind their reports. Don't delegate what you can do in a step or two yourself.`;
 
 /** One named part of the system prompt, for the token usage breakdown. */
 export interface PromptSection {

@@ -393,8 +393,7 @@ export function AgentDialog({
                   </p>
                 )}
                 <p id="agent-name-hint" className="mt-1.5 text-[12px] leading-snug text-ink-3">
-                  What the agent asks for. Use a built-in&apos;s name (coder, researcher…) to
-                  replace that built-in here.
+                  What the agent asks for, e.g. coder or researcher.
                 </p>
 
                 <label

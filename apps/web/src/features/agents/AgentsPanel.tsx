@@ -1,11 +1,10 @@
 import { useCallback, useState } from 'react';
-import type { AgentFileProblem, SpecialistInfo, SpecialistList } from '@app/shared';
+import type { AgentFileProblem, SpecialistList } from '@app/shared';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
 import { errorMessage } from '../../lib/api';
 import {
-  CopyIcon,
   CrossIcon,
   EditIcon,
   PlusIcon,
@@ -30,7 +29,7 @@ import {
   matches,
 } from '../customize/SectionLayout';
 import { AgentDialog, type AgentDialogTarget } from './AgentDialog';
-import { describeAccess, draftFrom, fixTarget } from './agentDraft';
+import { describeAccess, fixTarget } from './agentDraft';
 import { deleteAgent } from './api';
 
 /** What the delete confirmation is for: a specialist, or a broken file. */
@@ -38,8 +37,7 @@ type PendingDelete = { kind: 'specialist'; name: string } | { kind: 'file'; file
 
 /**
  * The Agents page (Customize tab): the specialists the agent can hand work to (with sub-agents on in Settings →
- * Agent). The workspace's own come first and can be edited; the built-ins can be copied to
- * start one. Files in the agents folder that couldn't be used show with why, to fix or delete.
+ * Agent): the workspace's own, which can be edited. Files in the agents folder that couldn't be used show with why, to fix or delete.
  */
 export function AgentsPanel({
   workspaceId,
@@ -73,12 +71,8 @@ export function AgentsPanel({
   };
 
   const own = agents.data?.specialists.filter((s) => !s.isBuiltIn) ?? [];
-  const builtIns = agents.data?.specialists.filter((s) => s.isBuiltIn) ?? [];
   const problems = agents.data?.problems ?? [];
   const shownOwn = own.filter((s) => matches(query, s.name, s.description));
-  const shownBuiltIns = builtIns.filter((s) => matches(query, s.name, s.description));
-  const copyBuiltIn = (specialist: SpecialistInfo) =>
-    setDialog({ kind: 'new', start: { ...draftFrom(specialist), name: `my-${specialist.name}` } });
 
   return (
     <SectionPage>
@@ -112,13 +106,13 @@ export function AgentsPanel({
             />
           )}
 
-          {own.length + builtIns.length > 6 && (
+          {own.length > 6 && (
             <div className="-mb-4">
               <SearchBox
                 value={query}
                 onChange={setQuery}
                 placeholder="Search specialists"
-                count={shownOwn.length + shownBuiltIns.length}
+                count={shownOwn.length}
               />
             </div>
           )}
@@ -137,8 +131,7 @@ export function AgentsPanel({
                   </Button>
                 }
               >
-                Make one for work you hand off often, like a security review, or start from a copy
-                of a built-in below.
+                Make one for work you hand off often, like research, coding or a security review.
               </EmptyHero>
             ) : (
               <CardGrid label="Your specialists">
@@ -181,42 +174,12 @@ export function AgentsPanel({
             )}
           </section>
 
-          {builtIns.length > 0 && (
-            <section aria-labelledby="built-in-agents">
-              <GroupHeading
-                id="built-in-agents"
-                count={builtIns.length}
-                hint="Use one as a starting point for your own"
-              >
-                Built in
-              </GroupHeading>
-              <CardGrid label="Built-in specialists">
-                {shownBuiltIns.map((specialist) => (
-                  <ItemCard
-                    key={specialist.name}
-                    isMuted
-                    icon={<WrenchIcon size={15} />}
-                    name={specialist.name}
-                    openTitle="Make your own copy of this specialist"
-                    onOpen={() => copyBuiltIn(specialist)}
-                    description={specialist.description}
-                    meta={describeAccess(specialist)}
-                    footerEnd={
-                      <span className="flex items-center gap-1 text-[11.5px] font-semibold text-accent-2 opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                        <CopyIcon size={11} /> Copy
-                      </span>
-                    }
-                  />
-                ))}
-              </CardGrid>
-            </section>
-          )}
         </div>
       )}
 
       <SectionNote>
         Yours are kept in <span className="font-mono">.code-ai/{'<workspace>'}/agents/</span> and
-        used from your next message. One named like a built-in replaces it.
+        used from your next message.
       </SectionNote>
 
       {dialog && (

@@ -211,7 +211,7 @@ export function WorkspaceRow({
               } ${
                 isCurrent
                   ? 'bg-accent-soft font-medium text-accent-2'
-                  : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
+                  : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
               }`
         }
       >
@@ -221,6 +221,11 @@ export function WorkspaceRow({
             id={workspace.id}
             name={workspace.name}
             size={isCollapsed ? 'md' : 'xs'}
+            className={
+              isCollapsed || isCurrent
+                ? ''
+                : 'opacity-75 transition-opacity group-hover:opacity-100'
+            }
           />
         )}
         {!isCollapsed && (
@@ -372,7 +377,7 @@ export function RailFolder({
                     className={`mx-1 flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] transition-colors ${
                       isCurrent
                         ? 'bg-accent-soft font-medium text-accent-2'
-                        : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
+                        : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
                     }`}
                   >
                     <WorkspaceAvatar id={workspace.id} name={workspace.name} size="xs" />
