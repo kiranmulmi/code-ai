@@ -26,6 +26,7 @@ import { useGitChangeCount } from '../panel/git/useGitChangeCount';
 import { NotesPanel } from '../panel/notes/NotesPanel';
 import { useNotes } from '../panel/notes/useNotes';
 import { TerminalPanel } from '../panel/terminal/TerminalPanel';
+import { AgentTreePanel } from '../tree/AgentTreePanel';
 import { SidePanel } from '../panel/SidePanel';
 import { usePanelWidth } from '../panel/usePanelWidth';
 import { CustomizeNav } from '../customize/CustomizeNav';
@@ -474,6 +475,7 @@ export function ChatScreen({
                 tabs={centerTabs}
                 tab={isFixedShown ? shownCenterTab : null}
                 onTab={selectCenterTab}
+                liveTabs={isBusy ? ['tree'] : undefined}
                 pages={openPages.map((page) => ({ page, isDirty: isPageDirty(page) }))}
                 activePage={shownPage}
                 onSelectPage={(page) => setSelected({ kind: 'page', page })}
@@ -536,9 +538,18 @@ export function ChatScreen({
                   // Keyed by tab, so each tab's content fades in when it's picked.
                   key={shownCenterTab}
                   className={`min-h-0 flex-1 animate-fade-in bg-surface ${
-                    shownCenterTab === 'terminal' ? 'overflow-hidden' : 'overflow-y-auto'
+                    shownCenterTab === 'terminal' || shownCenterTab === 'tree'
+                      ? 'overflow-hidden'
+                      : 'overflow-y-auto'
                   }`}
                 >
+                  {shownCenterTab === 'tree' && (
+                    <AgentTreePanel
+                      state={conversation.state}
+                      isBusy={isBusy}
+                      onOpenChat={() => selectCenterTab('chat')}
+                    />
+                  )}
                   {shownCenterTab === 'terminal' && <TerminalPanel workspaceId={workspaceId} />}
                   {shownCenterTab === 'git' && (
                     <GitPanel workspaceId={workspaceId} isBusy={isWorkspaceBusy} />

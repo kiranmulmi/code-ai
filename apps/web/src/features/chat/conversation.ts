@@ -3,6 +3,7 @@ import type {
   Attachment,
   ChatDetail,
   ModelCallUsage,
+  SavedSubagent,
   QuestionOption,
   RunResult,
   StreamEvent,
@@ -45,6 +46,10 @@ export type ToolItem = {
   result: string;
   /** delegate_task: what its sub-agent is doing, newest last */
   subagent?: SubagentActivity;
+  /** When the call was made (ms epoch); unknown for older saved chats. */
+  startedAt?: number;
+  /** When its result came back (ms epoch); unset while it runs or when unknown. */
+  finishedAt?: number;
 };
 
 /** A sub-agent's work, shown inside its delegate_task step. */
@@ -53,6 +58,10 @@ export type SubagentActivity = {
   flow: SubagentItem[];
   /** what it's doing now, e.g. "Reading src/app.ts"; null once it ends */
   status: string | null;
+  /** When its first event arrived (ms epoch); unknown for older saved chats. */
+  startedAt?: number;
+  /** When its delegate_task result came back (ms epoch); unset while it runs. */
+  finishedAt?: number;
 };
 
 export type SubagentItem = ToolItem | TextItem;
@@ -222,7 +231,7 @@ const RESULT_NOT_KEPT = '(No result was saved for this call.)';
 /** Where older messages were summarized for the model (the chat still shows them all). */
 const compactionNote = (count: number) =>
   `Summarized the ${plural(count, 'earlier message')} for the model, to stay within its context window. They're still shown here.`;
-const STOPPED_NOTE = 'You stopped the agent. What it did up to here is kept.';
+export const STOPPED_NOTE = 'You stopped the agent. What it did up to here is kept.';
 
 /** The goal a create_plan call gave, to tell its plan apart from the chat's others. */
 function planGoal(args: string): string {
@@ -447,7 +456,19 @@ class Draft {
     if (turn === this.agent) this.agent = updated;
   }
 
-  addTool(callId: string | null, name: string, args: string, state: ToolState, result: string) {
+  /**
+   * `at` (ms) is when the call was made. `extras` carries what a saved call knows besides:
+   * when it finished and, for delegate_task, its sub-agent's work.
+   */
+  addTool(
+    callId: string | null,
+    name: string,
+    args: string,
+    state: ToolState,
+    result: string,
+    at?: number,
+    extras: { finishedAt?: number; subagent?: SubagentActivity } = {},
+  ) {
     if (PLAN_TOOL_NAMES.has(name)) {
       if (name === 'create_plan') {
         this.closeSegment();
@@ -474,6 +495,9 @@ class Draft {
       args,
       state,
       result,
+      ...(at === undefined ? {} : { startedAt: at }),
+      ...(extras.finishedAt === undefined ? {} : { finishedAt: extras.finishedAt }),
+      ...(extras.subagent === undefined ? {} : { subagent: extras.subagent }),
     });
   }
 
@@ -528,7 +552,7 @@ class Draft {
     this.ensureAgent().flow.push({ kind: 'step', key: this.key('k'), callId, planKey, number });
   }
 
-  finishTool(callId: string, ok: boolean, preview: string): void {
+  finishTool(callId: string, ok: boolean, preview: string, at?: number): void {
     const flow = this.agent?.flow;
     if (!flow) return;
     const index = flow.findIndex(
@@ -556,23 +580,31 @@ class Draft {
         entry.kind === 'text' && entry.isOpen ? { ...entry, isOpen: false } : entry,
       ),
       status: null,
+      ...(item.subagent.startedAt === undefined ? {} : { startedAt: item.subagent.startedAt }),
+      ...(at === undefined ? {} : { finishedAt: at }),
     };
     flow[index] = {
       ...item,
       state: ok ? 'ok' : 'error',
       result: preview,
       ...(subagent ? { subagent } : {}),
+      ...(at === undefined ? {} : { finishedAt: at }),
     };
   }
 
   /** A sub-agent's event: it updates the delegate_task step it runs under. */
-  addSubagentEvent(callId: string, event: AgentEvent): void {
+  addSubagentEvent(callId: string, event: AgentEvent, at?: number): void {
     const flow = this.agent?.flow;
     if (!flow) return;
     const index = flow.findIndex((item) => item.kind === 'tool' && item.callId === callId);
     const item = flow[index];
     if (item?.kind !== 'tool') return;
-    const next = subagentActivity(item.subagent ?? { flow: [], status: 'Starting…' }, event);
+    const start: SubagentActivity = {
+      flow: [],
+      status: 'Starting…',
+      ...(at === undefined ? {} : { startedAt: at }),
+    };
+    const next = subagentActivity(item.subagent ?? start, event, at);
     if (next !== item.subagent) flow[index] = { ...item, subagent: next };
   }
 
@@ -686,6 +718,54 @@ class Draft {
   }
 }
 
+/** A saved ISO time as ms epoch; undefined when missing or unreadable. */
+function savedTime(iso: string | null | undefined): number | undefined {
+  if (!iso) return undefined;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+/** `{ [key]: ms }` for a readable saved time, `{}` otherwise (exactOptionalPropertyTypes). */
+function optionalTime<K extends 'startedAt' | 'finishedAt'>(
+  key: K,
+  iso: string | null | undefined,
+): Partial<Record<K, number>> {
+  const ms = savedTime(iso);
+  return ms === undefined ? {} : ({ [key]: ms } as Partial<Record<K, number>>);
+}
+
+/** A delegate_task's saved sub-agent work, drawn the way its live activity looked once done. */
+function savedSubagent(saved: SavedSubagent): SubagentActivity {
+  const flow: SubagentItem[] = saved.flow.map((item, index) =>
+    item.kind === 'tool'
+      ? {
+          kind: 'tool',
+          key: `s${index}`,
+          callId: null,
+          name: item.name,
+          args: item.args,
+          state: item.ok ? 'saved' : 'error',
+          result: item.result,
+          ...optionalTime('startedAt', item.startedAt),
+          ...optionalTime('finishedAt', item.finishedAt),
+        }
+      : {
+          kind: 'text',
+          key: `t${index}`,
+          text: item.text,
+          isOpen: false,
+          isInterim: true,
+          isError: false,
+        },
+  );
+  return {
+    flow,
+    status: null,
+    ...optionalTime('startedAt', saved.startedAt),
+    ...optionalTime('finishedAt', saved.finishedAt),
+  };
+}
+
 /** Draws a saved chat from its history, the same way it looked while it ran. */
 function fromHistory(detail: ChatDetail): ConversationState {
   const draft = new Draft(initialConversation);
@@ -706,6 +786,11 @@ function fromHistory(detail: ChatDetail): ConversationState {
           item.args,
           item.ok ? 'saved' : 'error',
           item.result ?? RESULT_NOT_KEPT,
+          savedTime(item.startedAt),
+          {
+            ...optionalTime('finishedAt', item.finishedAt),
+            ...(item.subagent ? { subagent: savedSubagent(item.subagent) } : {}),
+          },
         );
         break;
       case 'compaction':
@@ -759,8 +844,15 @@ function subagentStatus(name: string, args: string): string {
   return describeActivity(name, args);
 }
 
-/** A sub-agent's work after one of its events; the same object when nothing shows changed. */
-export function subagentActivity(current: SubagentActivity, event: AgentEvent): SubagentActivity {
+/**
+ * A sub-agent's work after one of its events; the same object when nothing shows changed. `at`
+ * (ms) is when the event arrived, to time its tool calls.
+ */
+export function subagentActivity(
+  current: SubagentActivity,
+  event: AgentEvent,
+  at?: number,
+): SubagentActivity {
   switch (event.type) {
     case 'tool_call': {
       if (PLAN_TOOL_NAMES.has(event.name)) return current;
@@ -776,8 +868,9 @@ export function subagentActivity(current: SubagentActivity, event: AgentEvent): 
         args: event.args,
         state: 'running',
         result: '',
+        ...(at === undefined ? {} : { startedAt: at }),
       });
-      return { flow, status: subagentStatus(event.name, event.args) };
+      return { ...current, flow, status: subagentStatus(event.name, event.args) };
     }
     case 'tool_result': {
       const index = current.flow.findIndex(
@@ -786,7 +879,12 @@ export function subagentActivity(current: SubagentActivity, event: AgentEvent): 
       const item = current.flow[index];
       if (item?.kind !== 'tool') return current;
       const flow = [...current.flow];
-      flow[index] = { ...item, state: event.ok ? 'ok' : 'error', result: event.preview };
+      flow[index] = {
+        ...item,
+        state: event.ok ? 'ok' : 'error',
+        result: event.preview,
+        ...(at === undefined ? {} : { finishedAt: at }),
+      };
       return { ...current, flow };
     }
     case 'model_call':
@@ -807,7 +905,7 @@ export function subagentActivity(current: SubagentActivity, event: AgentEvent): 
           isError: false,
         });
       }
-      return { flow, status: 'Writing…' };
+      return { ...current, flow, status: 'Writing…' };
     }
     default:
       return current;
@@ -883,11 +981,11 @@ function applyEvent(state: ConversationState, event: RunEvent, at: number): Conv
       if (!PLAN_TOOL_NAMES.has(event.name)) {
         plan = { ...plan, activity: describeActivity(event.name, event.args) };
       }
-      draft.addTool(event.id, event.name, event.args, 'running', 'Running…');
+      draft.addTool(event.id, event.name, event.args, 'running', 'Running…', at);
       draft.setStatus(`Running ${event.name}…`);
       break;
     case 'tool_result':
-      draft.finishTool(event.id, event.ok, event.preview);
+      draft.finishTool(event.id, event.ok, event.preview, at);
       break;
     case 'plan':
       plan = withPlan(withPhase(plan, 'working', at), event.plan);
@@ -902,7 +1000,7 @@ function applyEvent(state: ConversationState, event: RunEvent, at: number): Conv
       );
       break;
     case 'subagent':
-      draft.addSubagentEvent(event.callId, event.event);
+      draft.addSubagentEvent(event.callId, event.event, at);
       break;
     case 'reviewing':
       draft.closeSegment(false); // the answer so far stays a proper answer

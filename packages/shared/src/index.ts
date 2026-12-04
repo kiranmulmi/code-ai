@@ -107,6 +107,8 @@ export {
   type ChatSettings,
   type ChatSummary,
   type HistoryItem,
+  type SavedSubagent,
+  type SavedSubagentItem,
 } from './chat.js';
 
 export {

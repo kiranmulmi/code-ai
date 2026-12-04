@@ -27,6 +27,7 @@ import type { Chat, Store } from './store.js';
 import type { RunRecord } from './workspace-data.js';
 import { pluginWorkshop } from './plugin-workshop.js';
 import { runnableMcpServers } from './workspace-mcp.js';
+import { recordRunActivity } from './run-activity.js';
 
 export interface RunInChatArgs {
   store: Store;
@@ -75,8 +76,14 @@ export async function runInChat({
       : workspace.planning === 'auto'
         ? 'auto'
         : agentOptions.config?.planning;
+  // What each tool call and sub-agent did, saved with the run; every event still goes on.
+  const recorder = recordRunActivity();
   const agent = createAgent({
     ...agentOptions,
+    onEvent: (event) => {
+      recorder.observe(event);
+      agentOptions.onEvent?.(event);
+    },
     config: { ...agentOptions.config, ...(planning ? { planning } : {}) },
     disabledTools: workspace.disabledTools,
     conversation,
@@ -120,6 +127,7 @@ export async function runInChat({
           usage: result?.usage ?? { inputTokens: 0, outputTokens: 0 },
           calls: result?.calls ?? [],
           startedAt,
+          activity: recorder.activity(),
         },
       });
     }
@@ -300,12 +308,15 @@ export function historyForUi(
       for (const call of m.tool_calls ?? []) {
         const saved = results.get(call.id);
         const { ok, preview } = toolResultPreview(saved ?? '');
+        const activity = turnStart === null ? undefined : runs.get(turnStart)?.activity[call.id];
         items.push({
           role: 'tool',
           name: call.function.name,
           args: call.function.arguments,
           ok: saved === undefined || ok,
           result: saved === undefined ? null : preview,
+          ...(activity ? { startedAt: activity.startedAt, finishedAt: activity.finishedAt } : {}),
+          ...(activity?.subagent ? { subagent: activity.subagent } : {}),
         });
       }
     }

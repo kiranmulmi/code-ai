@@ -93,6 +93,17 @@ export function TasksPanel({
             isOpen={open.has(task.id)}
             onToggle={() => toggle(task.id)}
             onStopped={() => void refresh()}
+            onRestarted={(started) => {
+              // Keep the output open when the restarted task's row was open.
+              setOpen((current) => {
+                if (!current.has(task.id)) return current;
+                const next = new Set(current);
+                next.delete(task.id);
+                next.add(started.id);
+                return next;
+              });
+              void refresh();
+            }}
           />
         ))
       )}
@@ -175,16 +186,20 @@ function TaskRow({
   isOpen,
   onToggle,
   onStopped,
+  onRestarted,
 }: {
   workspaceId: string;
   task: BackgroundTask;
   isOpen: boolean;
   onToggle: () => void;
   onStopped: () => void;
+  onRestarted: (started: BackgroundTask) => void;
 }) {
   const toast = useToast();
   const now = useNow(true, 1_000);
   const [isStopping, setIsStopping] = useState(false);
+  const [isRestarting, setIsRestarting] = useState(false);
+  const isBusy = isStopping || isRestarting;
   const elapsed = (now - Date.parse(task.startedAt)) / 1000;
 
   const stop = async () => {
@@ -196,6 +211,19 @@ function TaskRow({
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't stop the task."), 'error');
       setIsStopping(false);
+    }
+  };
+
+  const restart = async () => {
+    setIsRestarting(true);
+    try {
+      await stopTask(workspaceId, task.id);
+      const started = await startTask(workspaceId, { command: task.command, cwd: task.cwd });
+      toast(`Restarted ${task.command}`);
+      onRestarted(started);
+    } catch (cause) {
+      toast(errorMessage(cause, "Couldn't restart the task."), 'error');
+      setIsRestarting(false);
     }
   };
 
@@ -232,8 +260,17 @@ function TaskRow({
         </button>
         <button
           type="button"
+          onClick={() => void restart()}
+          disabled={isBusy}
+          title="Stop this task and start it again"
+          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-50"
+        >
+          {isRestarting ? <Spinner size={11} /> : <RefreshIcon size={11} />} Restart
+        </button>
+        <button
+          type="button"
           onClick={() => void stop()}
-          disabled={isStopping}
+          disabled={isBusy}
           title="Stop this task and everything it started"
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-danger-bg hover:text-danger disabled:opacity-50"
         >

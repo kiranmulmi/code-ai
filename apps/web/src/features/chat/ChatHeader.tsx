@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { IconButton } from '../../components/IconButton';
 import {
+  AgentTreeIcon,
   ConversationIcon,
   CrossIcon,
   FileTintIcon,
@@ -16,6 +17,7 @@ import { TabCount } from '../panel/SidePanel';
 
 const TAB_ICON: Record<CenterTab, ReactNode> = {
   chat: <ConversationIcon size={15} />,
+  tree: <AgentTreeIcon size={15} />,
   terminal: <TerminalIcon size={15} />,
   git: <GitDiffIcon size={15} />,
   notes: <NoteIcon size={15} />,
@@ -52,7 +54,7 @@ function parentName(path: string): string {
 
 /**
  * The middle section's toolbar: a tab strip with Chat (its title as the tooltip) first, then the
- * workspace's terminal, git diff and notes, then the pages opened from the sidebar (Customize and
+ * agent tree (with a live dot while a run goes), the workspace's terminal, git diff and notes, then the pages opened from the sidebar (Customize and
  * settings), then the files opened from the Files panel. The strip scrolls sideways when the tabs
  * don't fit. While a side is hidden, a
  * button brings it back: the chats sidebar (wide screens) in front of the tabs, the panel at the end.
@@ -62,6 +64,7 @@ export function ChatHeader({
   tabs,
   tab,
   onTab,
+  liveTabs = [],
   pages,
   activePage,
   onSelectPage,
@@ -81,6 +84,8 @@ export function ChatHeader({
   /** null while a page or file tab shows instead */
   tab: CenterTab | null;
   onTab: (tab: CenterTab) => void;
+  /** tabs that show a pulsing live dot (the agent tree while a run goes) */
+  liveTabs?: readonly CenterTab[];
   /** the pages open as tabs (Customize, settings), in order */
   pages: readonly PageTabItem[];
   /** the page tab that shows (null: a fixed tab or a file) */
@@ -176,6 +181,16 @@ export function ChatHeader({
                 <span className="hidden text-[13.5px] font-medium sm:inline">
                   {PANEL_TAB_LABEL[id]}
                 </span>
+                {liveTabs.includes(id) && (
+                  <span className="relative flex h-1.5 w-1.5 shrink-0" title="Running">
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60 motion-reduce:hidden"
+                    />
+                    <span aria-hidden className="relative h-1.5 w-1.5 rounded-full bg-accent" />
+                    <span className="sr-only">(live)</span>
+                  </span>
+                )}
                 {id === 'git' && gitChanges && gitChanges.count > 0 && (
                   <TabCount
                     title={`${gitChanges.count}${gitChanges.isTruncated ? '+' : ''} ${

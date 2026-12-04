@@ -22,6 +22,27 @@ export function toolResultPreview(result: string): { ok: boolean; preview: strin
   return { ok: !result.startsWith('Error: '), preview: result.slice(0, TOOL_RESULT_PREVIEW_CHARS) };
 }
 
+/** One thing a sub-agent did, as saved with its run. Times are ISO strings. */
+export type SavedSubagentItem =
+  | {
+      kind: 'tool';
+      name: string;
+      args: string;
+      ok: boolean;
+      result: string;
+      startedAt: string;
+      finishedAt: string | null;
+    }
+  | { kind: 'text'; text: string; at: string };
+
+/** A delegate_task call's sub-agent, as saved with its run. */
+export interface SavedSubagent {
+  startedAt: string;
+  finishedAt: string | null;
+  /** plan tools (create_plan, update_plan, add_plan_steps) left out */
+  flow: SavedSubagentItem[];
+}
+
 /** One bubble of a saved chat, as the UI shows it. */
 export type HistoryItem =
   | {
@@ -36,7 +57,19 @@ export type HistoryItem =
     }
   | { role: 'assistant'; text: string }
   /** `result` is the start of the saved result (see `toolResultPreview`), null if none was saved. */
-  | { role: 'tool'; name: string; args: string; ok: boolean; result: string | null }
+  | {
+      role: 'tool';
+      name: string;
+      args: string;
+      ok: boolean;
+      result: string | null;
+      /** when the call started and ended (ISO), left out for runs saved before times were kept */
+      startedAt?: string;
+      /** null: it never finished (the run stopped first) */
+      finishedAt?: string | null;
+      /** what the sub-agent did, on delegate_task calls only */
+      subagent?: SavedSubagent;
+    }
   /** Here the messages before were summarized for the model (the chat keeps them all). */
   | { role: 'compaction'; summarizedMessages: number }
   | {

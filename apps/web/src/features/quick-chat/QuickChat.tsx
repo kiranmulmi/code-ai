@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -21,6 +20,7 @@ import {
   StopIcon,
 } from '../../lib/icons';
 import { readEventData } from '../../lib/sse';
+import { useAutoHeight } from '../../lib/useAutoHeight';
 import { useStoredState } from '../../lib/useStoredState';
 import { useModelChoice } from '../chat/useModelChoice';
 import {
@@ -99,12 +99,7 @@ function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
   // The message box grows with what's typed, up to a few lines.
-  useLayoutEffect(() => {
-    const box = input.current;
-    if (!box) return;
-    box.style.height = 'auto';
-    box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
-  }, [draft]);
+  useAutoHeight(input, draft, 160);
 
   async function send(text: string) {
     const history: QuickChatMessage[] = [

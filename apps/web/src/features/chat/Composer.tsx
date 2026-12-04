@@ -1,18 +1,11 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type DragEvent,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { ATTACHMENT_LIMITS, attachmentKind, type Attachment, type Usage } from '@app/shared';
 import { PATH_DRAG_TYPE, desktopPathOf, droppedPathsText, quoteIfSpaced } from '../../lib/dragPath';
 import { Spinner } from '../../components/Spinner';
 import { errorMessage } from '../../lib/api';
 import { PaperclipIcon, SendIcon, StopIcon, WandIcon } from '../../lib/icons';
 import { useToast } from '../../lib/toast';
+import { useAutoHeight } from '../../lib/useAutoHeight';
 import { AttachmentChip } from './AttachmentChip';
 import { ImagePreview, type PreviewImage } from './ImagePreview';
 import { ChatUsageLine } from './ChatUsageLine';
@@ -134,12 +127,7 @@ export function Composer({
     ? !disabled && !isStopping && value.trim() !== ''
     : !disabled && hasModel && !files.isUploading && hasContent;
 
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    node.style.height = 'auto';
-    node.style.height = `${Math.min(node.scrollHeight, MAX_HEIGHT)}px`;
-  }, [value]);
+  useAutoHeight(ref, value, MAX_HEIGHT);
 
   useEffect(() => {
     if (!disabled) ref.current?.focus();

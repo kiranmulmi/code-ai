@@ -942,3 +942,29 @@
     color: var(--ink-2);
   }
 }
+
+/* Agent tree: moving diagonal stripes on an active progress bar fill. */
+.progress-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(255 255 255 / 0.22) 0 6px,
+    transparent 6px 12px
+  );
+  background-size: 17px 17px;
+  animation: progress-stripes 0.9s linear infinite;
+}
+
+@keyframes progress-stripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 17px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-stripes {
+    animation: none;
+  }
+}

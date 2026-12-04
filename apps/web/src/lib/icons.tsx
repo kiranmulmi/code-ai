@@ -539,6 +539,19 @@ export function FolderPlusIcon({ size = 14, ...rest }: IconProps) {
   );
 }
 
+/** A box on top branching down to three below: the main agent and its sub-agents. */
+export function AgentTreeIcon({ size = 14, ...rest }: IconProps) {
+  return (
+    <svg {...base(size)} {...rest}>
+      <rect x="5.5" y="1.75" width="5" height="3.5" rx="1" />
+      <path d="M8 5.25V8M3 10.5V8h10v2.5M8 8v2.5" />
+      <circle cx="3" cy="12.5" r="1.75" />
+      <circle cx="8" cy="12.5" r="1.75" />
+      <circle cx="13" cy="12.5" r="1.75" />
+    </svg>
+  );
+}
+
 /** Two branches joining: git changes. */
 export function GitDiffIcon({ size = 14, ...rest }: IconProps) {
   return (
@@ -632,6 +645,16 @@ export function WrenchIcon({ size = 14, ...rest }: IconProps) {
   return (
     <svg {...base(size)} {...rest}>
       <path d="M10.2 2.2a3.5 3.5 0 0 0-4 4.6L2.3 10.7a1.4 1.4 0 0 0 2 2l3.9-3.9a3.5 3.5 0 0 0 4.6-4l-2 2-1.8-.3-.3-1.8 2-2z" />
+    </svg>
+  );
+}
+
+/** A clock face: how long something took. */
+export function ClockIcon({ size = 14, ...rest }: IconProps) {
+  return (
+    <svg {...base(size)} {...rest}>
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 4.75V8l2.25 1.5" />
     </svg>
   );
 }

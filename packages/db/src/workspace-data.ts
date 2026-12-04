@@ -12,7 +12,8 @@
 //       memory.json                 long-term memory (LongTermMemory from @app/agent)
 //       chats/<id>/chat.json        title, current and earlier plans, the memory list the model last saw
 //       chats/<id>/messages.jsonl   the conversation, one message per line, append-only
-//       chats/<id>/runs.jsonl       one line per request: status, steps, tokens
+//       chats/<id>/runs.jsonl       one line per request: status, steps, tokens, tool call times and
+//                                   what each sub-agent did (run-activity.ts)
 //       uploads/<id>/               files attached in chats (WorkspaceAttachments, attachments.ts)
 //       skills/<name>.md            the user's skills (WorkspaceSkills, workspace-skills.ts)
 //       agents/<name>.md            its own sub-agents (WorkspaceAgents, workspace-agents.ts)
@@ -59,6 +60,7 @@ import {
   type MemoryStore,
 } from '@app/agent';
 import { readJson, readText } from './json-file.js';
+import type { RunActivity } from './run-activity.js';
 
 /** A chat as saved in its chat.json. */
 export interface ChatRecord {
@@ -94,6 +96,8 @@ export interface RunRecord {
   startedAt: string;
   /** when the request ended (ISO) */
   finishedAt: string;
+  /** its tool calls' times and sub-agents, by call id; empty for requests saved before they were kept */
+  activity: RunActivity;
 }
 
 /** What saveRun() records about a finished (or failed) request. */
@@ -105,6 +109,8 @@ export interface RunToSave {
   usage: Usage;
   calls: ModelCallUsage[];
   startedAt: Date;
+  /** what the recorder saw (recordRunActivity), left out if nothing was recorded */
+  activity?: RunActivity;
 }
 
 export interface SaveRunInput {
@@ -253,6 +259,31 @@ const modelCallSchema = z.object({
   isEstimated: z.boolean().optional(),
 });
 
+const subagentItemSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('tool'),
+    name: z.string(),
+    args: z.string(),
+    ok: z.boolean(),
+    result: z.string(),
+    startedAt: z.string(),
+    finishedAt: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal('text'), text: z.string(), at: z.string() }),
+]);
+
+const callActivitySchema = z.object({
+  startedAt: z.string(),
+  finishedAt: z.string().nullable(),
+  subagent: z
+    .object({
+      startedAt: z.string(),
+      finishedAt: z.string().nullable(),
+      flow: z.array(subagentItemSchema),
+    })
+    .optional(),
+});
+
 const runSchema = z.object({
   startSeq: z.number().int(),
   prompt: z.string(),
@@ -268,6 +299,8 @@ const runSchema = z.object({
   calls: z.array(modelCallSchema).default([]),
   startedAt: z.string(),
   finishedAt: z.string(),
+  // Older records have none. Only shown, so a part this version can't read is left out.
+  activity: z.record(z.string(), callActivitySchema).catch({}).default({}),
 });
 
 /**
@@ -487,6 +520,7 @@ export class WorkspaceData {
           calls: r.calls,
           startedAt: r.startedAt,
           finishedAt: r.finishedAt,
+          activity: r.activity,
         },
       ]),
     );
@@ -509,7 +543,7 @@ export class WorkspaceData {
         await fs.appendFile(this.#messagesFile(id), `${lines}\n`);
       }
       if (run) {
-        const record: z.infer<typeof runSchema> = {
+        const record: z.input<typeof runSchema> = {
           startSeq: fromSeq,
           prompt: run.prompt,
           status: run.status,
@@ -526,6 +560,7 @@ export class WorkspaceData {
           })),
           startedAt: run.startedAt.toISOString(),
           finishedAt: new Date().toISOString(),
+          ...(run.activity && Object.keys(run.activity).length ? { activity: run.activity } : {}),
         };
         await fs.appendFile(this.#runsFile(id), `${JSON.stringify(record)}\n`);
       }
