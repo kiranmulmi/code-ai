@@ -224,7 +224,7 @@ async function main(): Promise<void> {
       const resolved = await store.models.settingsFor(model.id);
       if (!resolved) throw new Error(`"${model.name}" was deleted. Pick another with /model.`);
       // The workspace's Agent settings in the web app (limits, approvals, planning), read per
-      // message; the app-wide ones until the workspace saves its own.
+      // message; the defaults until the workspace saves its own.
       // The SearXNG URL and log level are app-wide only (Preferences → General).
       const appWide = await store.settings.get();
       const saved = {

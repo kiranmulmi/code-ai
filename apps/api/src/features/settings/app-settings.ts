@@ -43,7 +43,7 @@ export class AppSettings {
   }
 
   /**
-   * One workspace's settings (the app-wide ones until it saves its own). The SearXNG URL and
+   * One workspace's settings (the defaults until it saves its own). The SearXNG URL and
    * the console log level are always the app-wide ones.
    */
   async forWorkspace(workspace: WorkspaceRef): Promise<AgentSettings> {

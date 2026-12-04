@@ -45,8 +45,8 @@ function LiveOrb() {
 /**
  * The agent's work on the way to an answer, as a slim bar rather than a card: one line saying
  * what it's doing now (live) or what it did (finished), with the tools it used, that opens into
- * the timeline of its steps, notes and tool calls. Open while it runs; folds once it's done,
- * so the answer stands out.
+ * the timeline of its steps, notes and tool calls. Opens while it runs and stays open once
+ * it's done, until the user folds it. Cards of earlier replies start folded.
  */
 export function ActivityCard({
   stats,
@@ -65,7 +65,10 @@ export function ActivityCard({
   children: ReactNode;
 }) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const isOpen = hasEntries && (userOpen ?? isLive);
+  // Opens by itself while live, then stays open once the work is done: only the user folds it.
+  const [autoOpen, setAutoOpen] = useState(isLive);
+  if (isLive && !autoOpen) setAutoOpen(true);
+  const isOpen = hasEntries && (userOpen ?? autoOpen);
   const icons = distinctTools(stats);
   const hasFailures = stats.failed > 0;
 

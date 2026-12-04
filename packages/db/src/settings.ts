@@ -1,7 +1,7 @@
-// The agent's settings (approvals, limits, sub-agents, ...). The app-wide ones, in
-// ~/.code-ai/agent-settings.json, are the defaults; each workspace can save its own in
-// .code-ai/<workspace>/agent-settings.json (Store.agentSettings), and uses the app-wide ones
-// until it does.
+// The agent's settings (approvals, limits, sub-agents, ...). The app-wide ones live in
+// ~/.code-ai/agent-settings.json (quick chat, SearXNG URL, log level); each workspace saves its
+// own in .code-ai/<workspace>/agent-settings.json (Store.agentSettings), and uses
+// DEFAULT_AGENT_SETTINGS until it does.
 import { serialized } from '@app/agent';
 import {
   agentSettingsSchema,

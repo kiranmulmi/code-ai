@@ -25,8 +25,10 @@ import { useNotes } from '../panel/notes/useNotes';
 import { TerminalPanel } from '../panel/terminal/TerminalPanel';
 import { SidePanel } from '../panel/SidePanel';
 import { usePanelWidth } from '../panel/usePanelWidth';
+import { CustomizeNav } from '../customize/CustomizeNav';
 import { CustomizeView } from '../customize/CustomizeView';
-import { parseCustomizeSection, type CustomizeSection } from '../customize/sections';
+import type { CustomizeSection } from '../customize/sections';
+import { useCustomizeData } from '../customize/useCustomizeData';
 import { useWorkspace } from '../workspaces/useWorkspace';
 import { onWorkspaceSaved } from '../workspaces/workspaceEvents';
 import { rememberLastWorkspace } from '../workspaces/lastWorkspace';
@@ -48,7 +50,8 @@ const parseFlag = (stored: string | null) => stored === 'true';
 
 /**
  * The chat screen for one workspace: the chats sidebar, the open chat, and the side panel
- * (files, tasks). Customize (instructions, skills, agents, tools, MCP, memory) is a tab beside the chat. `chatId` is null for a new chat. The workspace sidebar is ChatRoute's,
+ * (files, tasks). The Customize pages (instructions, skills, agents, tools, MCP, memory) open
+ * from the chats sidebar and show in place of the chat. `chatId` is null for a new chat. The workspace sidebar is ChatRoute's,
  * to its left, so it stays put while this screen is replaced by another workspace's.
  */
 export function ChatScreen({
@@ -100,10 +103,8 @@ export function ChatScreen({
   const sidebarWidth = useSidebarWidth();
   const [tab, setTab] = useStoredState<PanelTab>('agent.panelTab', parsePanelTab);
   const [centerTab, setCenterTab] = useStoredState<CenterTab>('agent.centerTab', parseCenterTab);
-  const [customizeSection, setCustomizeSection] = useStoredState<CustomizeSection>(
-    'agent.customizeSection',
-    parseCustomizeSection,
-  );
+  /** The Customize page shown in place of the middle tabs (null: the tabs show). */
+  const [customizePage, setCustomizePage] = useState<CustomizeSection | null>(null);
   const [isPanelCollapsed, setIsPanelCollapsed] = useStoredState('agent.panelCollapsed', parseFlag);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useStoredState(
     'agent.sidebarCollapsed',
@@ -221,9 +222,11 @@ export function ChatScreen({
   }, [workspace.error, navigate, toast]);
 
   // On a small screen the drawers cover the chat, so opening another chat closes them.
+  // Opening a chat (or a new one) from the sidebar shows it, in place of a Customize page.
   useEffect(() => {
     setIsSidebarOpen(false);
     setIsPanelDrawerOpen(false);
+    setCustomizePage(null);
   }, [chatId]);
 
   const workspaceName = workspace.data?.name;
@@ -253,13 +256,28 @@ export function ChatScreen({
   // The Instructions page's unsaved text (null: unchanged), kept here so it survives tab switches.
   const [instructionsDraft, setInstructionsDraft] = useState<string | null>(null);
   const selectCenterTab = (next: CenterTab) => {
-    if (next === 'notes' && shownCenterTab !== 'notes') reloadNotes();
+    if (next === 'notes' && (shownCenterTab !== 'notes' || customizePage)) reloadNotes();
+    setCustomizePage(null);
     setCenterTab(next);
   };
-  /** Opens one page of the Customize tab, e.g. Instructions from the new chat's card. */
+  const customizeData = useCustomizeData({
+    workspaceId,
+    workspace,
+    memories,
+    skills,
+    isBusy: isWorkspaceBusy,
+  });
+  const { reload: reloadCustomize } = customizeData;
+  /** Shows one Customize page in the middle, e.g. Instructions from the new chat's card. */
   const openCustomize = (section: CustomizeSection) => {
-    setCustomizeSection(section);
-    setCenterTab('customize');
+    reloadCustomize(section);
+    setCustomizePage(section);
+    setIsSidebarOpen(false);
+  };
+  /** From the sidebar: the open page again goes back to the tabs. */
+  const toggleCustomize = (section: CustomizeSection) => {
+    if (customizePage === section) setCustomizePage(null);
+    else openCustomize(section);
   };
 
   const selectTab = (next: PanelTab) => {
@@ -276,6 +294,7 @@ export function ChatScreen({
   const { reset } = conversation;
   const startNewChat = () => {
     setIsSidebarOpen(false);
+    setCustomizePage(null);
     if (chatId) navigate(workspacePath);
     else reset();
   };
@@ -301,6 +320,7 @@ export function ChatScreen({
   const columns =
     'lg:grid-cols-[minmax(0,1fr)_var(--panel-col)] xl:grid-cols-[var(--sidebar-col)_minmax(0,1fr)_var(--panel-col)]';
   const workspaceList = workspaces.data ?? [];
+  const isChatShown = !customizePage && shownCenterTab === 'chat';
 
   return (
     <SkillDialogProvider workspaceId={workspaceId} skills={skills}>
@@ -343,63 +363,72 @@ export function ChatScreen({
             onNewChat={startNewChat}
             onRenamed={onRenamed}
             onDeleted={onDeleted}
+            customize={
+              <CustomizeNav
+                data={customizeData}
+                active={customizePage}
+                onOpen={toggleCustomize}
+              />
+            }
           />
           <div className="flex min-h-0 min-w-0 flex-col bg-surface">
             <ChatHeader
               title={chatId ? (chatTitle ?? 'Chat') : 'New chat'}
               tabs={centerTabs}
-              tab={shownCenterTab}
+              tab={customizePage ? null : shownCenterTab}
               onTab={selectCenterTab}
               gitChanges={gitChanges}
               isPanelShown={isPanelShown}
               onTogglePanel={togglePanel}
               onShowSidebar={isSidebarCollapsed ? () => setIsSidebarCollapsed(false) : undefined}
             />
-            {shownCenterTab !== 'chat' && (
-              <div
-                id="center-body"
-                role="tabpanel"
-                aria-labelledby={`center-tab-${shownCenterTab}`}
-                data-panel-body
-                // Keyed by tab, so each tab's content fades in when it's picked.
-                key={shownCenterTab}
-                className={`min-h-0 flex-1 animate-fade-in bg-surface ${
-                  shownCenterTab === 'terminal' || shownCenterTab === 'customize'
-                    ? 'overflow-hidden'
-                    : 'overflow-y-auto'
-                }`}
-              >
-                {shownCenterTab === 'terminal' && <TerminalPanel workspaceId={workspaceId} />}
-                {shownCenterTab === 'git' && (
-                  <GitPanel workspaceId={workspaceId} isBusy={isWorkspaceBusy} />
-                )}
-                {shownCenterTab === 'customize' && (
-                  <CustomizeView
-                    workspaceId={workspaceId}
-                    workspace={workspace}
-                    section={customizeSection}
-                    onSection={setCustomizeSection}
-                    memories={memories}
-                    skills={skills}
-                    isBusy={isWorkspaceBusy}
-                    instructions={{
-                      draft: instructionsDraft,
-                      onDraftChange: setInstructionsDraft,
-                    }}
-                  />
-                )}
-                {shownCenterTab === 'notes' && (
-                  <NotesPanel workspaceId={workspaceId} notes={notes} />
-                )}
+            {customizePage ? (
+              <div data-panel-body className="min-h-0 flex-1 overflow-hidden bg-surface">
+                <CustomizeView
+                  workspaceId={workspaceId}
+                  workspace={workspace}
+                  section={customizePage}
+                  onSection={openCustomize}
+                  data={customizeData}
+                  memories={memories}
+                  skills={skills}
+                  isBusy={isWorkspaceBusy}
+                  instructions={{
+                    draft: instructionsDraft,
+                    onDraftChange: setInstructionsDraft,
+                  }}
+                />
               </div>
+            ) : (
+              shownCenterTab !== 'chat' && (
+                <div
+                  id="center-body"
+                  role="tabpanel"
+                  aria-labelledby={`center-tab-${shownCenterTab}`}
+                  data-panel-body
+                  // Keyed by tab, so each tab's content fades in when it's picked.
+                  key={shownCenterTab}
+                  className={`min-h-0 flex-1 animate-fade-in bg-surface ${
+                    shownCenterTab === 'terminal' ? 'overflow-hidden' : 'overflow-y-auto'
+                  }`}
+                >
+                  {shownCenterTab === 'terminal' && <TerminalPanel workspaceId={workspaceId} />}
+                  {shownCenterTab === 'git' && (
+                    <GitPanel workspaceId={workspaceId} isBusy={isWorkspaceBusy} />
+                  )}
+                  {shownCenterTab === 'notes' && (
+                    <NotesPanel workspaceId={workspaceId} notes={notes} />
+                  )}
+                </div>
+              )
             )}
             {/* Kept mounted (just hidden) behind the other tabs, so a draft and the scroll stay put. */}
             <div
-              id={shownCenterTab === 'chat' ? 'center-body' : undefined}
+              id={isChatShown ? 'center-body' : undefined}
               role="tabpanel"
               aria-labelledby="center-tab-chat"
-              hidden={shownCenterTab !== 'chat'}
-              className={`min-h-0 min-w-0 flex-1 flex-col ${shownCenterTab === 'chat' ? 'flex' : 'hidden'}`}
+              hidden={!isChatShown}
+              className={`min-h-0 min-w-0 flex-1 flex-col ${isChatShown ? 'flex' : 'hidden'}`}
             >
               <ChatView
                 workspaceId={workspaceId}

@@ -3,7 +3,6 @@ import { IconButton } from '../../components/IconButton';
 import {
   ConversationIcon,
   GitDiffIcon,
-  GearIcon,
   NoteIcon,
   PanelIcon,
   TerminalIcon,
@@ -15,12 +14,13 @@ const TAB_ICON: Record<CenterTab, ReactNode> = {
   chat: <ConversationIcon size={15} />,
   terminal: <TerminalIcon size={15} />,
   git: <GitDiffIcon size={15} />,
-  customize: <GearIcon size={15} />,
   notes: <NoteIcon size={15} />,
 };
 
 /**
- * The middle section's toolbar: a tab strip with Chat (its title as the tooltip) first, then the workspace's terminal, git diff, Customize and notes. While a side is hidden, a
+ * The middle section's toolbar: a tab strip with Chat (its title as the tooltip) first, then the
+ * workspace's terminal, git diff and notes (no tab is selected while a Customize page from the
+ * sidebar shows). While a side is hidden, a
  * button brings it back: the chats sidebar (wide screens) in front of the tabs, the panel at the end.
  */
 export function ChatHeader({
@@ -36,7 +36,8 @@ export function ChatHeader({
   title: string;
   /** the tabs this workspace shows (`visibleCenterTabs`) */
   tabs: readonly CenterTab[];
-  tab: CenterTab;
+  /** null while a Customize page shows instead of the tabs */
+  tab: CenterTab | null;
   onTab: (tab: CenterTab) => void;
   /** files changed since the last commit, for the Git diff tab's count */
   gitChanges: { count: number; isTruncated: boolean } | null;

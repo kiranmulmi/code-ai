@@ -225,7 +225,9 @@ export function WorkspaceRow({
         )}
         {!isCollapsed && (
           <>
-            <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+            <span className={`min-w-0 flex-1 truncate ${isIndented ? 'font-medium' : ''}`}>
+              {workspace.name}
+            </span>
             {isRunning && <RunningMark />}
           </>
         )}

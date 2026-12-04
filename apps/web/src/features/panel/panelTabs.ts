@@ -5,10 +5,9 @@ export type PanelTab = (typeof PANEL_TABS)[number];
 
 /**
  * The tabs of the middle section: the chat itself, the workspace's terminal, what changed in
- * git, Customize (instructions, skills, agents, tools, MCP servers, memory), and the user's
- * own notes.
+ * git, and the user's own notes. (The Customize pages open from the chats sidebar.)
  */
-export const CENTER_TABS = ['chat', 'terminal', 'git', 'customize', 'notes'] as const;
+export const CENTER_TABS = ['chat', 'terminal', 'git', 'notes'] as const;
 
 export type CenterTab = (typeof CENTER_TABS)[number];
 
@@ -19,8 +18,7 @@ export interface OptionalPanelTabs {
 }
 
 /**
- * The middle tabs this workspace shows: Chat, Customize and Notes always, Terminal and Git
- * diff when on.
+ * The middle tabs this workspace shows: Chat and Notes always, Terminal and Git diff when on.
  */
 export function visibleCenterTabs(optional: OptionalPanelTabs): readonly CenterTab[] {
   return CENTER_TABS.filter((tab) =>
@@ -34,7 +32,6 @@ export const PANEL_TAB_LABEL: Record<PanelTab | CenterTab, string> = {
   terminal: 'Terminal',
   git: 'Git diff',
   tasks: 'Tasks',
-  customize: 'Customize',
   notes: 'Notes',
 };
 
@@ -43,7 +40,6 @@ export function parsePanelTab(stored: string | null): PanelTab {
 }
 
 export function parseCenterTab(stored: string | null): CenterTab {
-  // The Instructions tab became a page of Customize.
-  if (stored === 'instructions') return 'customize';
+  // Old Instructions / Customize tabs (now pages opened from the sidebar) fall back to the chat.
   return CENTER_TABS.find((tab) => tab === stored) ?? 'chat';
 }

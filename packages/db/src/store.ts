@@ -466,12 +466,12 @@ export class Store {
 
   /**
    * How the agent behaves in one workspace: .code-ai/<workspace>/agent-settings.json, or the
-   * app-wide settings (`settings`) until the workspace saves its own.
+   * defaults (DEFAULT_AGENT_SETTINGS) until the workspace saves its own. Not the app-wide file:
+   * its agent values can't be edited anywhere, so a new workspace would pick up stale ones.
    */
   agentSettings(workspace: Pick<Workspace, 'path' | 'name'>): SettingsStore {
     const data = new WorkspaceData(workspace.path, workspace.name);
     return new SettingsStore(nodePath.join(data.dir, 'agent-settings.json'), {
-      fallback: this.settings,
       beforeWrite: () => data.ensure(),
     });
   }

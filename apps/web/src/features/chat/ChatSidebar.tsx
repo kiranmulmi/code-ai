@@ -81,6 +81,7 @@ export function ChatSidebar({
   onNewChat,
   onRenamed,
   onDeleted,
+  customize,
 }: {
   isOpen: boolean;
   /** wide screens: hidden, its column at 0 (ChatScreen) */
@@ -104,6 +105,8 @@ export function ChatSidebar({
   onNewChat: () => void;
   onRenamed: (chat: ChatSummary) => void;
   onDeleted: (chatId: string) => void;
+  /** The Customize group (`CustomizeNav`), above the settings links. */
+  customize?: ReactNode;
 }) {
   const [query, setQuery] = useState('');
   const hasChats = chats !== null && chats.length > 0;
@@ -222,6 +225,11 @@ export function ChatSidebar({
           onRenamed={onRenamed}
           onDeleted={onDeleted}
         />
+
+        {/* What shapes the agent here (Instructions, Skills, Agents, Tools, MCP, Memory). */}
+        {customize && (
+          <div className="shrink-0 border-t border-line px-3 pb-2 pt-3">{customize}</div>
+        )}
 
         {/* The workspace's settings at the bottom of the chats sidebar on desktop (xl) */}
         <div className="hidden shrink-0 xl:block px-3 pb-2">

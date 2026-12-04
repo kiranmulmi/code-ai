@@ -66,7 +66,7 @@ export interface AgentSettings {
 }
 
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
-  planning: 'auto',
+  planning: 'off',
   ...AGENT_SETTING_DEFAULTS,
   approval: 'ask',
   searxngUrl: 'http://localhost:8080',
@@ -74,7 +74,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   subagents: false,
   subagentModelId: null,
   subagentReasoning: false,
-  review: 'tasks',
+  review: 'off',
   reviewModelId: null,
   visionModelId: null,
 };
