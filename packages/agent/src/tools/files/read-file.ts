@@ -2,7 +2,12 @@ import fs from 'node:fs/promises';
 import { defineTool } from '../define.js';
 import { assertNotSecretFile } from '../../guardrails.js';
 import { isBinary, locate } from './walk.js';
-import { TOOL_LIMITS } from '@app/shared';
+import { TOOL_LIMITS, fileExtension } from '@app/shared';
+import {
+  READABLE_SPREADSHEETS,
+  readSpreadsheet,
+  unsupportedSpreadsheetNote,
+} from '../../spreadsheet.js';
 
 const MAX_FILE_BYTES = TOOL_LIMITS.readFile.maxFileBytes;
 /** Kept under the tool output limit, so a long file is cut at a line, with a note. */
@@ -10,11 +15,19 @@ const MAX_CHARS = TOOL_LIMITS.readFile.partChars;
 /** Longer lines (minified code, data) are cut: they cost many tokens and rarely help. */
 const MAX_LINE_CHARS = TOOL_LIMITS.readFile.maxLineChars;
 
-export const readFile = defineTool<{ path: string; start_line?: number; end_line?: number }>({
+interface ReadFileInput {
+  path: string;
+  start_line?: number;
+  end_line?: number;
+  sheet?: string;
+  start_row?: number;
+}
+
+export const readFile = defineTool<ReadFileInput>({
   name: 'read_file',
   isReadOnly: true,
   description:
-    'Read a text file in the workspace folder (before changing it, too). Long files come in parts; continue with start_line. When you know which lines you need (from search_files), read just those.',
+    'Read a text file in the workspace folder (before changing it, too). Long files come in parts; continue with start_line. When you know which lines you need (from search_files), read just those. Excel workbooks (.xlsx/.xlsm) come back as a sheet list, then each sheet as CSV (continue with sheet and start_row).',
   properties: {
     path: { type: 'string', description: 'File path relative to the workspace folder.' },
     start_line: { type: 'integer', description: 'First line to read (1-based). Default 1.' },
@@ -22,9 +35,17 @@ export const readFile = defineTool<{ path: string; start_line?: number; end_line
       type: 'integer',
       description: 'Last line to read, inclusive. Default: as far as fits.',
     },
+    sheet: {
+      type: 'string',
+      description: 'Excel only: the sheet to read (name or 1-based number). Default: all that fit.',
+    },
+    start_row: { type: 'integer', description: 'Excel only: first row to read. Default 1.' },
   },
-  optional: ['start_line', 'end_line'],
-  async run({ path: file, start_line: startLine, end_line: endLine }, ctx) {
+  optional: ['start_line', 'end_line', 'sheet', 'start_row'],
+  async run(
+    { path: file, start_line: startLine, end_line: endLine, sheet, start_row: startRow },
+    ctx,
+  ) {
     const { target, shown } = await locate(ctx, file);
     assertNotSecretFile(shown);
     const stat = await fs.stat(target);
@@ -34,7 +55,12 @@ export const readFile = defineTool<{ path: string; start_line?: number; end_line
         `"${shown}" is ${stat.size} bytes, too large to read. Use search_files to find the part you need.`,
       );
     }
+    const unsupported = unsupportedSpreadsheetNote(shown);
+    if (unsupported) return unsupported;
     const buffer = await fs.readFile(target);
+    if (READABLE_SPREADSHEETS.has(fileExtension(shown))) {
+      return readSpreadsheet(buffer, { name: shown, sheet, startRow, maxChars: MAX_CHARS });
+    }
     if (isBinary(buffer)) return `"${shown}" is a binary file (${stat.size} bytes).`;
 
     const lines = buffer.toString('utf8').split('\n');

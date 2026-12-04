@@ -333,6 +333,7 @@ const KIND_LABELS: Record<Attachment['kind'], string> = {
   image: 'image',
   pdf: 'PDF',
   document: 'Word document',
+  spreadsheet: 'spreadsheet',
   text: 'text',
   other: 'file',
 };

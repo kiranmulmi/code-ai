@@ -19,6 +19,7 @@ const ACTIVITY: Record<string, (args: Record<string, unknown>) => string> = {
   find_files: (a) => `Finding files named ${shorten(text(a.pattern), 40)}`,
   search_files: (a) => `Searching files for “${shorten(text(a.query), 50)}”`,
   write_file: (a) => `Writing ${text(a.path)}`,
+  write_spreadsheet: (a) => `Writing ${text(a.path)}${text(a.sheet) ? ` · ${text(a.sheet)}` : ''}`,
   edit_file: (a) => `Editing ${text(a.path)}`,
   create_folder: (a) => `Creating folder ${text(a.path)}`,
   move_path: (a) => `Moving ${text(a.from)} to ${text(a.to)}`,

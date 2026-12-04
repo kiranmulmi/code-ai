@@ -30,6 +30,7 @@ type Icon = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 const TOOL_ICONS: Readonly<Record<string, Icon>> = {
   read_file: FileIcon,
   write_file: FilePlusIcon,
+  write_spreadsheet: FilePlusIcon,
   edit_file: EditIcon,
   list_files: FolderOpenIcon,
   find_files: SearchIcon,

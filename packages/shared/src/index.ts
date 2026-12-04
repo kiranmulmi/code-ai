@@ -31,6 +31,7 @@ export {
 export {
   ATTACHMENT_KINDS,
   IMAGE_TYPES,
+  SPREADSHEET_EXTENSIONS,
   attachmentKind,
   attachmentUploadSchema,
   fileExtension,

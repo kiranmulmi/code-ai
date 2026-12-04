@@ -8,6 +8,7 @@ import { readFile } from './files/read-file.js';
 import { findFiles } from './files/find-files.js';
 import { searchFiles } from './files/search-files.js';
 import { writeFile } from './files/write-file.js';
+import { writeSpreadsheet } from './files/write-spreadsheet.js';
 import { editFile } from './files/edit-file.js';
 import { createFolder } from './files/create-folder.js';
 import { movePath } from './files/move-path.js';
@@ -43,6 +44,7 @@ const TOOLS: readonly AnyTool[] = [
   searchFiles,
   writeFile,
   editFile,
+  writeSpreadsheet,
   createFolder,
   movePath,
   copyPath,
@@ -66,6 +68,7 @@ const GROUP_OF: Record<string, ToolGroup> = {
   [searchFiles.name]: 'files',
   [writeFile.name]: 'files',
   [editFile.name]: 'files',
+  [writeSpreadsheet.name]: 'files',
   [createFolder.name]: 'files',
   [movePath.name]: 'files',
   [copyPath.name]: 'files',

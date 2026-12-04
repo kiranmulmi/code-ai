@@ -18,7 +18,14 @@ export interface Attachment {
 }
 
 /** What the agent can do with it: look at it, read its text, or only copy it. */
-export const ATTACHMENT_KINDS = ['image', 'pdf', 'document', 'text', 'other'] as const;
+export const ATTACHMENT_KINDS = [
+  'image',
+  'pdf',
+  'document',
+  'spreadsheet',
+  'text',
+  'other',
+] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
 /** Images every vision model accepts. Others (SVG, HEIC, TIFF) are kept as plain files. */
@@ -31,6 +38,9 @@ export const IMAGE_TYPES: Record<string, string> = {
 };
 
 const DOCUMENT_EXTENSIONS = new Set(['docx']);
+
+/** Workbooks. CSV and TSV stay text. Only xlsx/xlsm can be read; xls/ods get a note to convert. */
+export const SPREADSHEET_EXTENSIONS: ReadonlySet<string> = new Set(['xlsx', 'xlsm', 'xls', 'ods']);
 
 /** Files read as plain text: code, data and notes. */
 const TEXT_EXTENSIONS = new Set([
@@ -97,6 +107,7 @@ export function attachmentKind(name: string, type: string): AttachmentKind {
   if (IMAGE_TYPES[extension]) return 'image';
   if (extension === 'pdf' || type === 'application/pdf') return 'pdf';
   if (DOCUMENT_EXTENSIONS.has(extension)) return 'document';
+  if (SPREADSHEET_EXTENSIONS.has(extension)) return 'spreadsheet';
   if (TEXT_EXTENSIONS.has(extension) || type.startsWith('text/')) return 'text';
   return 'other';
 }

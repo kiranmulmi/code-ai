@@ -24,6 +24,11 @@ const META: Record<string, Meta> = {
   find_files: { family: 'read', label: 'Find', target: (a) => str(a.pattern) },
   search_files: { family: 'read', label: 'Search', target: (a) => str(a.query) },
   write_file: { family: 'write', label: 'Write', target: (a) => str(a.path) },
+  write_spreadsheet: {
+    family: 'write',
+    label: 'Write sheet',
+    target: (a) => (str(a.sheet) ? `${str(a.path)} · ${str(a.sheet)}` : str(a.path)),
+  },
   edit_file: { family: 'write', label: 'Edit', target: (a) => str(a.path) },
   create_folder: { family: 'write', label: 'New folder', target: (a) => str(a.path) },
   move_path: {

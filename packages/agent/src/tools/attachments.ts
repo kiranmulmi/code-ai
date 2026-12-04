@@ -9,6 +9,7 @@ import { TOOL_LIMITS, formatBytes, type Attachment } from '@app/shared';
 import { assertCanChange } from '../guardrails.js';
 import { defineTool, type ToolContext } from './define.js';
 import { locate } from './files/walk.js';
+import { readSpreadsheet, unsupportedSpreadsheetNote } from '../spreadsheet.js';
 
 /** Kept under the tool output limit, so long text is cut at a page or line, with a note. */
 const MAX_CHARS = TOOL_LIMITS.readAttachmentPartChars;
@@ -73,11 +74,13 @@ export const readAttachment = defineTool<{
   attachment_id: string;
   start_page?: number;
   start_line?: number;
+  sheet?: string;
+  start_row?: number;
 }>({
   name: 'read_attachment',
   isReadOnly: true,
   description:
-    'Read the text of a file the user attached to the chat: a PDF, a Word document (.docx) or a text file (code, CSV, JSON, Markdown, ...). Call this whenever the user refers to an attached file. PDFs come back page by page (continue with start_page), other files line by line (continue with start_line). For images use view_image.',
+    'Read the text of a file the user attached to the chat: a PDF, a Word document (.docx), an Excel workbook (.xlsx/.xlsm) or a text file (code, CSV, JSON, Markdown, ...). Call this whenever the user refers to an attached file. PDFs come back page by page (continue with start_page), workbooks as a sheet list then CSV per sheet (continue with sheet and start_row), other files line by line (continue with start_line). For images use view_image.',
   properties: {
     attachment_id: { type: 'string', description: "The attachment's id, from the user's message." },
     start_page: { type: 'integer', description: 'PDFs: first page to read (1-based). Default 1.' },
@@ -85,9 +88,17 @@ export const readAttachment = defineTool<{
       type: 'integer',
       description: 'Other files: first line to read (1-based). Default 1.',
     },
+    sheet: {
+      type: 'string',
+      description: 'Workbooks: the sheet to read (name or 1-based number). Default: all that fit.',
+    },
+    start_row: { type: 'integer', description: 'Workbooks: first row to read. Default 1.' },
   },
-  optional: ['start_page', 'start_line'],
-  async run({ attachment_id: id, start_page: startPage, start_line: startLine }, ctx) {
+  optional: ['start_page', 'start_line', 'sheet', 'start_row'],
+  async run(
+    { attachment_id: id, start_page: startPage, start_line: startLine, sheet, start_row: startRow },
+    ctx,
+  ) {
     const attachment = await findAttachment(ctx, id);
     if (attachment.kind === 'image') {
       throw new Error(`"${attachment.name}" is an image; look at it with view_image instead.`);
@@ -97,8 +108,20 @@ export const readAttachment = defineTool<{
         `"${attachment.name}" (${attachment.type || 'unknown type'}) can't be read as text. save_attachment can copy it into the workspace if a tool there can open it.`,
       );
     }
+    if (attachment.kind === 'spreadsheet') {
+      const unsupported = unsupportedSpreadsheetNote(attachment.name, true);
+      if (unsupported) return unsupported;
+    }
     const bytes = await ctx.attachments?.read(attachment.id);
     if (!bytes) throw new Error(`"${attachment.name}" can't be read.`);
+    if (attachment.kind === 'spreadsheet') {
+      return readSpreadsheet(bytes, {
+        name: attachment.name,
+        sheet,
+        startRow,
+        maxChars: MAX_CHARS,
+      });
+    }
     if (attachment.kind === 'pdf') return readPdf(attachment, bytes, startPage);
     if (attachment.kind === 'document') {
       const { value } = await mammoth.extractRawText({ buffer: bytes });

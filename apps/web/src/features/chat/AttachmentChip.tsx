@@ -8,6 +8,7 @@ const KIND_LABELS: Record<AttachmentKind, string> = {
   pdf: 'PDF',
   document: 'Document',
   text: 'Text',
+  spreadsheet: 'Spreadsheet',
   other: 'File',
 };
 

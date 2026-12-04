@@ -813,9 +813,18 @@
    and headings that open a new section with a hairline. Scoped to .answer, so narration,
    notes and tool output keep the compact Markdown style. */
 .answer {
-  max-width: 76ch;
   font-size: 14.5px;
   line-height: 1.7;
+}
+/* The reading width applies to prose only; code blocks and tables use the full message width
+   (wide tables still scroll sideways inside .table-wrap). */
+.answer .markdown > :where(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, hr) {
+  max-width: 76ch;
+}
+/* .answer breaks long words anywhere, which inside a table lets columns shrink until words split
+   mid-word. Cells wrap at spaces instead; a table too wide for the column scrolls. */
+.answer .markdown table {
+  overflow-wrap: normal;
 }
 .answer .markdown p,
 .answer .markdown ul,
