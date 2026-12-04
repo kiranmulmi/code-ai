@@ -816,6 +816,8 @@ function fromHistory(detail: ChatDetail): ConversationState {
             outputTokens: item.outputTokens,
             cachedInputTokens: item.cachedInputTokens,
             cacheWriteTokens: item.cacheWriteTokens,
+            // The saved reply has no total of its own: its calls carry it.
+            reasoningTokens: item.calls.reduce((sum, call) => sum + (call.reasoningTokens ?? 0), 0),
           },
           calls: item.calls,
         };

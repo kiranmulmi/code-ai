@@ -22,6 +22,8 @@ export interface Usage {
   /** All input the model read, cached or not. */
   inputTokens: number;
   outputTokens: number;
+  /** Of the output: hidden reasoning ("thinking") tokens, when the server reports them. */
+  reasoningTokens?: number;
   /** Of the input: read from the server's prompt cache (billed far lower). */
   cachedInputTokens?: number;
   /** Of the input: written to the prompt cache (a new chat's start; billed a little higher). */

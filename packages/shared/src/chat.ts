@@ -82,6 +82,8 @@ export type HistoryItem =
       cachedInputTokens: number;
       /** of inputTokens, written to the prompt cache */
       cacheWriteTokens: number;
+      /** of outputTokens, hidden reasoning ("thinking") tokens; absent when none were reported */
+      reasoningTokens?: number;
       /** each model call, in order; empty for replies saved before calls were recorded */
       calls: ModelCallUsage[];
       /** when the reply finished (ISO) */

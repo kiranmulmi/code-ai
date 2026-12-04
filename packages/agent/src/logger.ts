@@ -62,6 +62,11 @@ export type AgentLogEntry =
   | { type: 'review'; verdict: string; issues: string[] }
   | { type: 'compaction'; summarized: number; tokensBefore: number; tokensAfter: number }
   | { type: 'steer'; text: string }
+  /**
+   * A sub-agent's step sent nothing for `seconds` (a long hidden think), so it was stopped:
+   * `retry` asks again with a nudge to act; `gave_up` means the retry failed too.
+   */
+  | { type: 'slow_step'; seconds: number; action: 'retry' | 'gave_up' }
   | {
       type: 'run_end';
       status: RunStatus;
@@ -112,7 +117,10 @@ const STATUS_TONE: Record<RunStatus, 'ok' | 'warn' | 'error'> = {
 
 function tokens(usage: Usage): string {
   const cached = usage.cachedInputTokens ? ` (${formatCount(usage.cachedInputTokens)} cached)` : '';
-  return `${formatCount(usage.inputTokens)} in${cached} / ${formatCount(usage.outputTokens)} out`;
+  const reasoning = usage.reasoningTokens
+    ? ` (${formatCount(usage.reasoningTokens)} reasoning)`
+    : '';
+  return `${formatCount(usage.inputTokens)} in${cached} / ${formatCount(usage.outputTokens)} out${reasoning}`;
 }
 
 function plural(n: number, word: string): string {
@@ -221,6 +229,14 @@ export function describeEntry(
         level: 'info',
         icon: '✎',
         text: `user added: "${truncate(entry.text, 60)}"`,
+      };
+    case 'slow_step':
+      return {
+        level: 'warn',
+        text:
+          entry.action === 'retry'
+            ? `step silent for ${entry.seconds}s: stopped, retrying with a nudge`
+            : `step silent for ${entry.seconds}s again: giving up`,
       };
     case 'run_end':
       return {

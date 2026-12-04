@@ -254,6 +254,7 @@ function ShareBar({ part, whole, colour }: { part: number; whole: number; colour
 function Totals({ usage, count }: { usage: Usage; count: string }) {
   const parts = usageParts(usage);
   const cacheWrite = usage.cacheWriteTokens ?? 0;
+  const reasoning = usage.reasoningTokens ?? 0;
   const tiles = [
     { label: 'Total', value: parts.total, note: count },
     {
@@ -268,7 +269,11 @@ function Totals({ usage, count }: { usage: Usage; count: string }) {
         .filter(Boolean)
         .join('; '),
     },
-    { label: 'Output', value: parts.output, note: null },
+    {
+      label: 'Output',
+      value: parts.output,
+      note: reasoning ? `of which reasoning: ${compactNumber(reasoning)}` : null,
+    },
   ];
   // One line, wrapping on narrow screens: the breakdown below is what the popup is for.
   return (

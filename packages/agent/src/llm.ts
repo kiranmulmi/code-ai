@@ -242,10 +242,18 @@ const count = (value: unknown): number =>
  * different fields (OpenAI's `prompt_tokens_details.cached_tokens`, Anthropic-style
  * `cache_read_input_tokens` / `cache_creation_input_tokens`), and some leave cache writes out
  * of `prompt_tokens` while counting cache reads in it. `inputTokens` is always the whole input.
+ * Hidden reasoning tokens (part of the output) come from `completion_tokens_details`, or
+ * `output_tokens_details` on servers that use Responses-style names.
  */
 export function readUsage(raw: unknown): Usage {
   if (!isRecord(raw)) return { inputTokens: 0, outputTokens: 0 };
   const details = isRecord(raw.prompt_tokens_details) ? raw.prompt_tokens_details : {};
+  const outputDetails = isRecord(raw.completion_tokens_details)
+    ? raw.completion_tokens_details
+    : isRecord(raw.output_tokens_details)
+      ? raw.output_tokens_details
+      : {};
+  const reasoning = count(outputDetails.reasoning_tokens);
   const prompt = count(raw.prompt_tokens);
   const read = count(raw.cache_read_input_tokens) || count(details.cached_tokens);
   const write = count(raw.cache_creation_input_tokens);
@@ -254,6 +262,7 @@ export function readUsage(raw: unknown): Usage {
   return {
     inputTokens: input,
     outputTokens: count(raw.completion_tokens),
+    ...(reasoning ? { reasoningTokens: reasoning } : {}),
     ...(read ? { cachedInputTokens: read } : {}),
     ...(write ? { cacheWriteTokens: write } : {}),
   };

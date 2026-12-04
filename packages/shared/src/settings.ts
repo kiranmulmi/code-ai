@@ -54,6 +54,11 @@ export interface AgentSettings {
    * reasoning models.
    */
   subagentReasoning: boolean;
+  /**
+   * Seconds a sub-agent's model call may go without streaming any output (a model thinking at
+   * length) before it is stopped and retried once with a nudge to act; 0 = off.
+   */
+  subagentStepTimeoutSeconds: number;
   /** When a reviewer checks the agent's final answer. */
   review: ReviewMode;
   /** The model the reviewer runs on (a saved model's id); null: the chat's model. */
@@ -113,6 +118,10 @@ export const agentSettingsSchema = z.object({
   maxParallelSubagents: wholeNumber('Parallel sub-agents', SETTINGS_LIMITS.maxParallelSubagents),
   subagentMaxSteps: wholeNumber('Sub-agent max steps', SETTINGS_LIMITS.subagentMaxSteps),
   subagentReasoning: z.boolean(),
+  subagentStepTimeoutSeconds: wholeNumber(
+    'Sub-agent step timeout',
+    SETTINGS_LIMITS.subagentStepTimeoutSeconds,
+  ),
   review: z.enum(REVIEW_MODES),
   reviewModelId: optionalModelId,
   visionModelId: optionalModelId,
@@ -144,6 +153,7 @@ export function readAgentSettings(raw: unknown): AgentSettings {
     maxParallelSubagents: field('maxParallelSubagents'),
     subagentMaxSteps: field('subagentMaxSteps'),
     subagentReasoning: field('subagentReasoning'),
+    subagentStepTimeoutSeconds: field('subagentStepTimeoutSeconds'),
     review: field('review'),
     reviewModelId: field('reviewModelId'),
     visionModelId: field('visionModelId'),

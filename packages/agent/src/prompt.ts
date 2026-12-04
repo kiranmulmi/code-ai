@@ -2,6 +2,7 @@
 // model reads each request and decides what to do. Keep these texts stable -
 // servers that cache prompt prefixes can only reuse them if they don't change, so no timestamps.
 import {
+  AGENT_SETTING_DEFAULTS,
   formatBytes,
   type Attachment,
   type NumberedPlanStep,
@@ -163,9 +164,20 @@ export function teamRole(specialist: { name: string; instructions: string }): st
 You work alongside the main agent and other sub-agents on the same request. Before you start, call read_notes to see what the others already found, and don't redo it. Post findings others will build on (sources, figures, paths, decisions) with post_note as you go; your final report still has to stand on its own.${role ? `\n\nYour role (${specialist.name}):\n${role}` : ''}`;
 }
 
-/** For the main agent when sub-agents are on: how to run the team. */
-export const TEAM_LEAD = `Working with sub-agents:
-You can hand parts of a task to specialist sub-agents with delegate_task. Pick the specialist whose description fits. Independent parts go in the same step as several delegate_task calls, and run at the same time; a part that needs another's result goes in a later step. Sub-agents and you share the team notes (post_note / read_notes) for this request: after sub-agents finish, read_notes holds the details behind their reports. Don't delegate what you can do in a step or two yourself.`;
+/**
+ * For the main agent when sub-agents are on: how to run the team.
+ * @param maxParallel sub-agents that run at once (Settings → Agent); the text only changes with
+ * the setting, so the prompt prefix stays cacheable
+ */
+export function teamLead(maxParallel: number): string {
+  const max = Math.max(1, Math.floor(maxParallel));
+  return `Working with sub-agents:
+You can hand parts of a task to specialist sub-agents with delegate_task. Pick the specialist whose description fits. Several delegate_task calls in the same step run at the same time (up to ${max} at once; the rest wait for a free slot). A part that needs another's result goes in a later step. Don't delegate what you can do in a step or two yourself.
+- Split large work. For a big task (a change across several files or components, a redesign, research on several topics), don't hand the whole job to one sub-agent. Split it into independent pieces, each with its own scope (specific files, components or topics) so no two sub-agents edit the same file, and start them all in one step. One sub-agent is fine for a task that is small or must happen in order.
+- Do shared groundwork first. If the pieces depend on something shared (types, interfaces, props, file layout), set it up in an earlier step, yourself or with one sub-agent. Then state that contract in each piece's task (exact file names, exported names, props) and post it with post_note, so the pieces fit together.
+- Check the result. When the pieces finish, review the combined changes for conflicts and inconsistencies, and fix them yourself or with one more sub-agent.
+Sub-agents and you share the team notes (post_note / read_notes) for this request: after sub-agents finish, read_notes holds the details behind their reports.`;
+}
 
 /** One named part of the system prompt, for the token usage breakdown. */
 export interface PromptSection {
@@ -193,6 +205,7 @@ export function systemPromptSections(
     hasAttachments = false,
     isSubagent = false,
     team = null,
+    maxParallelSubagents = AGENT_SETTING_DEFAULTS.maxParallelSubagents,
     overview = '',
   }: {
     hasPlanningStep?: boolean;
@@ -204,6 +217,8 @@ export function systemPromptSections(
      * specialist's role and the team notes rules
      */
     team?: { name: string; instructions: string } | 'lead' | null;
+    /** sub-agents that run at once, for the team lead section */
+    maxParallelSubagents?: number;
     /** a snapshot of the workspace folder (workspace-overview.ts): data, not instructions */
     overview?: string;
   } = {},
@@ -215,7 +230,8 @@ export function systemPromptSections(
     { label: 'Agent instructions', text: folder ? `${base}\n\nWorkspace folder: ${folder}` : base },
   ];
   if (isSubagent) sections.push({ label: 'Sub-agent role', text: `\n\n${SUBAGENT_ROLE}` });
-  if (team === 'lead') sections.push({ label: 'Team lead', text: `\n\n${TEAM_LEAD}` });
+  if (team === 'lead')
+    sections.push({ label: 'Team lead', text: `\n\n${teamLead(maxParallelSubagents)}` });
   else if (team) sections.push({ label: 'Team role', text: `\n\n${teamRole(team)}` });
   if (text) {
     sections.push({

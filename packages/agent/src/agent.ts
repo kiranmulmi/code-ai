@@ -104,6 +104,7 @@ import { createLogger, type AgentLogger } from './logger.js';
 import { shortId } from './log-format.js';
 import { errorMessage, isRecord } from './errors.js';
 import { oneAtATime } from './one-at-a-time.js';
+import { SilentCallError, withSilenceTimeout } from './silence-timeout.js';
 
 export type { ApprovalSource, ApproveFn, AskFn };
 
@@ -277,6 +278,21 @@ export function createAgent(options: AgentOptions): Agent {
       : null);
   const isStopped = () => signal?.aborted === true;
   const isSubagent = options.role === 'subagent';
+  // A sub-agent's working steps have a watchdog: a call that streams nothing for this long is
+  // stopped and retried once with a nudge (some servers think for minutes before acting).
+  const stepCaller: CallModel = ((seconds: number): CallModel => {
+    if (!isSubagent || seconds <= 0) return callModel;
+    // The watchdog joins its own abort to the run's stop signal, so it sits inside callModel's
+    // checks and passes that joined signal on to the model caller.
+    const watched = withSilenceTimeout(
+      (request) => baseCallModel({ ...request, ...(chatId ? { conversationId: chatId } : {}) }),
+      seconds,
+    );
+    return (request) => {
+      if (signal?.aborted) return Promise.reject(new StoppedError());
+      return watched({ ...request, signal });
+    };
+  })(config.subagentStepTimeoutSeconds);
   const emit = options.onEvent ?? (() => {});
   /** For one model call: reports, once, that the model began reasoning. */
   const reasoningOnce = () => {
@@ -320,13 +336,35 @@ export function createAgent(options: AgentOptions): Agent {
       });
     };
     emitLive();
-    const response = await caller({
-      ...request,
-      onOutput: (piece) => {
-        outputCharacters += piece.length;
-        if (Date.now() - lastLiveAt >= LIVE_USAGE_INTERVAL_MS) emitLive();
-      },
-    });
+    let response: Awaited<ReturnType<CallModel>>;
+    try {
+      response = await caller({
+        ...request,
+        onOutput: (piece) => {
+          outputCharacters += piece.length;
+          if (Date.now() - lastLiveAt >= LIVE_USAGE_INTERVAL_MS) emitLive();
+        },
+      });
+    } catch (error) {
+      // Stopped by the silence watchdog: the server read the request (and likely thought for a
+      // while) but never reports its tokens, so its input is counted from the text sent.
+      if (error instanceof SilentCallError) {
+        budget.recordCall(
+          { inputTokens: estimatedInput, outputTokens: 0 },
+          {
+            kind,
+            model: null,
+            durationMs: Date.now() - startedAt,
+            toolCalls: [],
+            input: inputBreakdown(request, 0, step),
+            output: [],
+            isEstimated: true,
+          },
+        );
+        emit({ type: 'usage', steps: budget.steps, usage: budget.usage() });
+      }
+      throw error;
+    }
     const { usage, message } = response;
     logger.record({
       type: 'model_call',
@@ -434,7 +472,12 @@ export function createAgent(options: AgentOptions): Agent {
     '',
     toolset.deferredSummary,
     disabledTools,
-    { hasPlanningStep, isSubagent, team: teamSection },
+    {
+      hasPlanningStep,
+      isSubagent,
+      team: teamSection,
+      maxParallelSubagents: config.maxParallelSubagents,
+    },
   );
   let systemPrompt = systemSections.map((section) => section.text).join('');
   let skillList = '';
@@ -730,7 +773,14 @@ export function createAgent(options: AgentOptions): Agent {
       skillList,
       toolset.deferredSummary,
       disabledTools,
-      { hasPlanningStep, hasAttachments, isSubagent, team: teamSection, overview },
+      {
+        hasPlanningStep,
+        hasAttachments,
+        isSubagent,
+        team: teamSection,
+        maxParallelSubagents: config.maxParallelSubagents,
+        overview,
+      },
     );
     systemPrompt = systemSections.map((section) => section.text).join('');
     // Tools this chat already called stay sent: its earlier calls refer to them.
@@ -806,13 +856,16 @@ export function createAgent(options: AgentOptions): Agent {
         takeSteering();
         emit({ type: 'model_call', step: budget.steps + 1 });
         const sent = await prepareRequest(request, runStart, budget);
-        const callStep = async () =>
+        /** `nudge`: a retry after a silent call, with a note (for this call only) to act now. */
+        const callStep = async ({ nudge = false, caller = stepCaller } = {}) =>
           callRecorded(
             budget,
             'step',
             {
               system: systemPrompt,
-              messages: sent.messages,
+              messages: nudge
+                ? [...sent.messages, { role: 'user', content: SLOW_STEP_NUDGE }]
+                : sent.messages,
               // A text-only model gets none: each image becomes a note to use view_image.
               images: seesImages ? await imagesFor(sent.messages) : new Map(),
               tools: sent.tools,
@@ -820,15 +873,37 @@ export function createAgent(options: AgentOptions): Agent {
               onReasoning: reasoningOnce(),
             },
             { sections: systemSections, infos: sent.infos },
+            caller,
           );
+        /**
+         * A step that sent nothing for the sub-agent step timeout (a long hidden think) is
+         * stopped and asked once more with a nudge to act. That retry has no watchdog, so a slow
+         * but working model still gets its step done; if it fails, the error goes on as usual.
+         */
+        const callStepWatched = async () => {
+          try {
+            return await callStep();
+          } catch (error) {
+            if (!(error instanceof SilentCallError)) throw error;
+            logger.record({ type: 'slow_step', seconds: error.seconds, action: 'retry' });
+            try {
+              return await callStep({ nudge: true, caller: callModel });
+            } catch (retryError) {
+              if (!(retryError instanceof StoppedError) && !isStopped()) {
+                logger.record({ type: 'slow_step', seconds: error.seconds, action: 'gave_up' });
+              }
+              throw retryError;
+            }
+          }
+        };
         const hasImages = sent.messages.some((m) => m.role === 'user' && m.images?.length);
         let reply: Awaited<ReturnType<typeof callStep>>;
         try {
-          reply = await callStep();
+          reply = await callStepWatched();
         } catch (error) {
           if (!(seesImages && hasImages && isImageRejection(error))) throw error;
           stopSendingImages(error);
-          reply = await callStep();
+          reply = await callStepWatched();
         }
         const { message, finishReason, usage } = reply;
         meter.calibrate(sent.raw, usage.inputTokens);
@@ -1356,6 +1431,10 @@ export function createAgent(options: AgentOptions): Agent {
 }
 
 const STOPPED_TEXT = 'Stopped by the user.';
+
+/** Added to a sub-agent step's retry after it went silent too long; never kept in the chat. */
+const SLOW_STEP_NUDGE = `[Note from the agent framework, not the user]
+Your previous attempt spent too long thinking without acting. Don't draft the whole solution in your head: make the next tool call now (read, edit or run something), or give your answer.`;
 
 /** How often a streaming call's estimated tokens are reported, at most. */
 const LIVE_USAGE_INTERVAL_MS = TOKEN_USAGE.liveIntervalMs;

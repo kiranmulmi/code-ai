@@ -54,7 +54,12 @@ import { APP_NAME } from '../../lib/brand';
 
 /** The form keeps numbers as typed text, so a half-typed value isn't snapped to a number. */
 type NumberKey =
-  'maxSteps' | 'maxTotalTokens' | 'maxInputChars' | 'maxParallelSubagents' | 'subagentMaxSteps';
+  | 'maxSteps'
+  | 'maxTotalTokens'
+  | 'maxInputChars'
+  | 'maxParallelSubagents'
+  | 'subagentMaxSteps'
+  | 'subagentStepTimeoutSeconds';
 type Draft = Omit<AgentSettings, NumberKey> & Record<NumberKey, string>;
 type SettingKey = keyof AgentSettings;
 type FieldErrors = Partial<Record<SettingKey, string>>;
@@ -70,6 +75,7 @@ const toDraft = (settings: AgentSettings): Draft => ({
   maxInputChars: String(settings.maxInputChars),
   maxParallelSubagents: String(settings.maxParallelSubagents),
   subagentMaxSteps: String(settings.subagentMaxSteps),
+  subagentStepTimeoutSeconds: String(settings.subagentStepTimeoutSeconds),
 });
 
 const toNumber = (text: string) => (text.trim() === '' ? Number.NaN : Number(text));
@@ -81,6 +87,7 @@ const fromDraft = (draft: Draft) => ({
   maxInputChars: toNumber(draft.maxInputChars),
   maxParallelSubagents: toNumber(draft.maxParallelSubagents),
   subagentMaxSteps: toNumber(draft.subagentMaxSteps),
+  subagentStepTimeoutSeconds: toNumber(draft.subagentStepTimeoutSeconds),
 });
 
 const APPROVALS: Record<ApprovalMode, Omit<Choice<ApprovalMode>, 'value'>> = {
@@ -140,6 +147,7 @@ const PRESETS: Record<Exclude<NumberKey, 'maxParallelSubagents'>, readonly numbe
   maxTotalTokens: [200_000, 400_000, 1_000_000, 5_000_000],
   maxInputChars: [20_000, 50_000, 200_000],
   subagentMaxSteps: [6, 12, 25, 50],
+  subagentStepTimeoutSeconds: [0, 60, 90, 180],
 };
 
 const fmt = (value: number) => value.toLocaleString('en');
@@ -157,6 +165,7 @@ const SECTION_FIELDS: Record<SectionId, readonly SettingKey[]> = {
     'maxParallelSubagents',
     'subagentMaxSteps',
     'subagentReasoning',
+    'subagentStepTimeoutSeconds',
   ],
 };
 const SECTION_ORDER: readonly SectionId[] = ['permissions', 'planning', 'limits', 'subagents'];
@@ -562,6 +571,12 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
               isChanged={isChanged('subagentReasoning')}
               onChange={(isOn) => set('subagentReasoning', isOn)}
             />
+            {numberField(
+              'subagentStepTimeoutSeconds',
+              'Slow step timeout',
+              'seconds',
+              'Stop a sub-agent step that thinks this long without acting, and retry it once with a nudge. 0 turns it off.',
+            )}
           </DependentGroup>
           <p className="text-[11.5px] leading-snug text-ink-4">
             Sub-agents share the message&apos;s token budget and ask for approval like the agent

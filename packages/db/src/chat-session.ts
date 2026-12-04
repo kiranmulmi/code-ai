@@ -260,6 +260,7 @@ export function historyForUi(
         outputTokens: run.outputTokens,
         cachedInputTokens: run.cachedInputTokens,
         cacheWriteTokens: run.cacheWriteTokens,
+        ...(run.reasoningTokens ? { reasoningTokens: run.reasoningTokens } : {}),
         calls: run.calls,
         finishedAt: run.finishedAt,
         durationMs: runDurationMs(run),

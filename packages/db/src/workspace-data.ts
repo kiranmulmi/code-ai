@@ -90,6 +90,8 @@ export interface RunRecord {
   cachedInputTokens: number;
   /** of inputTokens, written to the model server's prompt cache */
   cacheWriteTokens: number;
+  /** of outputTokens, hidden reasoning ("thinking") tokens; absent when the server didn't report any */
+  reasoningTokens?: number;
   /** each model call, in order; empty for requests saved before calls were recorded */
   calls: ModelCallUsage[];
   /** when the request started, i.e. when the user sent the message (ISO) */
@@ -256,6 +258,7 @@ const modelCallSchema = z.object({
   outputTokens: z.number(),
   cachedInputTokens: z.number().default(0),
   cacheWriteTokens: z.number().default(0),
+  reasoningTokens: z.number().optional(),
   isEstimated: z.boolean().optional(),
 });
 
@@ -295,6 +298,8 @@ const runSchema = z.object({
   // Older records have none: their counts came from the server without the cache split.
   cachedInputTokens: z.number().default(0),
   cacheWriteTokens: z.number().default(0),
+  // Only when the server reported reasoning tokens (and older records have none).
+  reasoningTokens: z.number().optional(),
   // Older records have none: only the request's totals were kept.
   calls: z.array(modelCallSchema).default([]),
   startedAt: z.string(),
@@ -517,6 +522,7 @@ export class WorkspaceData {
           outputTokens: r.outputTokens,
           cachedInputTokens: r.cachedInputTokens,
           cacheWriteTokens: r.cacheWriteTokens,
+          ...(r.reasoningTokens ? { reasoningTokens: r.reasoningTokens } : {}),
           calls: r.calls,
           startedAt: r.startedAt,
           finishedAt: r.finishedAt,
@@ -553,6 +559,7 @@ export class WorkspaceData {
           outputTokens: run.usage.outputTokens,
           cachedInputTokens: run.usage.cachedInputTokens ?? 0,
           cacheWriteTokens: run.usage.cacheWriteTokens ?? 0,
+          ...(run.usage.reasoningTokens ? { reasoningTokens: run.usage.reasoningTokens } : {}),
           calls: run.calls.map((call) => ({
             ...call,
             cachedInputTokens: call.cachedInputTokens ?? 0,

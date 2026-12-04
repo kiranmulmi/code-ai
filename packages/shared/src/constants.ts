@@ -25,6 +25,8 @@ export const AGENT_SETTING_DEFAULTS = {
   maxParallelSubagents: 3,
   /** working steps per sub-agent run (its own limit, separate from maxSteps) */
   subagentMaxSteps: 12,
+  /** seconds a sub-agent model call may stream nothing (a long think) before a retry; 0 = off */
+  subagentStepTimeoutSeconds: 90,
 };
 
 /** The range Settings -> Agent accepts. */
@@ -34,6 +36,7 @@ export const SETTINGS_LIMITS = {
   maxInputChars: { min: 100, max: 1_000_000 },
   maxParallelSubagents: { min: 1, max: 8 },
   subagentMaxSteps: { min: 1, max: 200 },
+  subagentStepTimeoutSeconds: { min: 0, max: 600 },
   searxngUrl: 500,
 } as const;
 

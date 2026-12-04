@@ -68,6 +68,8 @@ export class Budget {
   outputTokens = 0;
   cachedInputTokens = 0;
   cacheWriteTokens = 0;
+  /** of the output: hidden reasoning tokens, where the server reported them */
+  reasoningTokens = 0;
   /** each model call, in order, for the token usage breakdown */
   readonly calls: ModelCallUsage[] = [];
   readonly maxSteps: number;
@@ -94,12 +96,15 @@ export class Budget {
       outputTokens: usage.outputTokens ?? 0,
       cachedInputTokens: usage.cachedInputTokens ?? 0,
       cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+      // Only where reported, so calls from servers that don't report it keep their shape.
+      ...(usage.reasoningTokens ? { reasoningTokens: usage.reasoningTokens } : {}),
     };
     if (call.kind === 'step') this.steps += 1;
     this.inputTokens += counts.inputTokens;
     this.outputTokens += counts.outputTokens;
     this.cachedInputTokens += counts.cachedInputTokens ?? 0;
     this.cacheWriteTokens += counts.cacheWriteTokens ?? 0;
+    this.reasoningTokens += counts.reasoningTokens ?? 0;
     this.calls.push({ ...call, ...counts });
   }
 
@@ -110,6 +115,7 @@ export class Budget {
       outputTokens: this.outputTokens,
       cachedInputTokens: this.cachedInputTokens,
       cacheWriteTokens: this.cacheWriteTokens,
+      ...(this.reasoningTokens ? { reasoningTokens: this.reasoningTokens } : {}),
     };
   }
 
