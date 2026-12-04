@@ -1,21 +1,47 @@
-import { useCallback, useState } from 'react';
-import type { Note } from '@app/shared';
-import { Button } from '../../../components/Button';
-import { IconButton } from '../../../components/IconButton';
-import { Spinner } from '../../../components/Spinner';
-import { timeAgo } from '../../../lib/format';
-import { NoteIcon, PlusIcon, RefreshIcon, SearchIcon } from '../../../lib/icons';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { Note, NoteInput } from '@app/shared';
+import { ConfirmDeleteDialog } from '../../../components/ConfirmDeleteDialog';
+import { errorMessage, isNotFound } from '../../../lib/api';
+import { NoteIcon } from '../../../lib/icons';
+import { useToast } from '../../../lib/toast';
 import type { AsyncResource } from '../../../lib/useAsync';
+import { useNow } from '../../../lib/useNow';
+import { useStoredState } from '../../../lib/useStoredState';
 import { PanelMessage } from '../PanelMessage';
-import { NoteEditor } from './NoteEditor';
-import { filterNotes, noteLabel, notePreview, sortNotes, withNote } from './noteList';
+import { deleteNote } from './api';
+import { NoteEditor, type NoteEditorControls } from './NoteEditor';
+import { NoteList, type NoteRow } from './NotesList';
+import { NoteToolbar } from './NoteToolbar';
+import { filterNotes, isBlankNote, noteLabel, sortNotes, withNote } from './noteList';
+import { createSaveSession, type SaveStatus } from './useNoteAutosave';
 
-/** Which note is open: none (the list), a new one, or one by id. */
-type Open = null | { kind: 'new' } | { kind: 'edit'; note: Note };
+/** Narrower than this, the tab shows the list or the note, not both. */
+const NARROW_PX = 560;
+
+const parseFlag = (stored: string | null) => stored === 'true';
+
+/** A new note not saved yet: it's kept (created) once it has some text. */
+type Draft = { key: string; title: string; body: string; updatedAt: string };
+
+/** The width of the element `ref` points at, kept up to date. */
+function useWidth(ref: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+    observer.observe(node);
+    setWidth(node.clientWidth);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
 
 /**
- * The Notes tab: the user's own notes for this workspace, kept in its data folder
- * (notes.json). The list, newest change first, with a search; click one to edit it.
+ * The Notes tab, laid out like macOS Notes: the notes in date sections on the left, the open
+ * note on the right as one page whose first line is its title. Notes save themselves as
+ * they're written (no Save button); New note starts an empty one at the top, kept once it has
+ * text. On a narrow screen it shows the list or the note, with a way back.
  */
 export function NotesPanel({
   workspaceId,
@@ -24,119 +50,306 @@ export function NotesPanel({
   workspaceId: string;
   notes: AsyncResource<Note[]>;
 }) {
-  const [open, setOpen] = useState<Open>(null);
+  const toast = useToast();
+  const { data, setData, reload, isLoading, error } = notes;
+  // Saves queue up in it and drafts find the id their first save got. ChatScreen is keyed by
+  // workspace, so this is one per workspace.
+  const [session] = useState(createSaveSession);
+
   const [query, setQuery] = useState('');
-  const { data, setData, reload, isLoading } = notes;
-
-  const close = useCallback(() => setOpen(null), []);
-  const onSaved = useCallback(
-    (saved: Note) => {
-      setData((current) => withNote(current, saved));
-      setOpen({ kind: 'edit', note: saved });
-    },
-    [setData],
+  // New notes not saved yet, newest first: at most one empty, plus any whose first save is
+  // still on its way (each becomes a note when it's done).
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const dropDraft = useCallback(
+    (key: string) =>
+      setDrafts((current) =>
+        current.some((draft) => draft.key === key)
+          ? current.filter((draft) => draft.key !== key)
+          : current,
+      ),
+    [],
   );
-  const onDeleted = useCallback(
-    (id: string) => {
-      setData((current) => (current ?? []).filter((note) => note.id !== id));
-      setOpen(null);
-    },
-    [setData],
-  );
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  // A saved draft keeps its draft key (its row and editor stay the same): note id -> key.
+  const [draftKeys, setDraftKeys] = useState<Record<string, string>>({});
+  // The open note's text as typed, so its row follows along before the save comes back.
+  const [live, setLive] = useState<Record<string, NoteInput>>({});
+  const [status, setStatus] = useState<SaveStatus>('idle');
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  // Bumped to open the editor afresh (after a failed delete stopped its saving).
+  const [editorVersion, setEditorVersion] = useState(0);
+  const [isListHidden, setIsListHidden] = useStoredState('notes.listHidden', parseFlag);
+  const [narrowView, setNarrowView] = useState<'list' | 'editor'>('list');
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const controls = useRef<NoteEditorControls>(null);
+  const draftCount = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const width = useWidth(rootRef);
+  const isNarrow = width !== null && width < NARROW_PX;
+  const now = new Date(useNow(true, 60_000));
 
-  if (open) {
-    return (
-      <NoteEditor
-        // A fresh editor per note, so its draft never carries over.
-        key={open.kind === 'new' ? 'new' : open.note.id}
-        workspaceId={workspaceId}
-        note={open.kind === 'edit' ? open.note : null}
-        onClose={close}
-        onSaved={onSaved}
-        onDeleted={onDeleted}
-      />
+  // Everything in the list, newest first: the draft on top, then the saved notes.
+  const rows = useMemo<NoteRow[]>(() => {
+    const saved = sortNotes(data ?? []).map((note) => {
+      const key = draftKeys[note.id] ?? note.id;
+      const text = live[key];
+      return {
+        key,
+        id: note.id,
+        title: text?.title ?? note.title,
+        body: text?.body ?? note.body,
+        updatedAt: note.updatedAt,
+      };
+    });
+    return [...drafts.map((draft) => ({ ...draft, id: null })), ...saved];
+  }, [data, drafts, draftKeys, live]);
+
+  // The open note: the one picked, else (first load, or it's gone) the most recent.
+  const selected = rows.find((row) => row.key === pickedKey) ?? rows[0] ?? null;
+  const selectedKey = selected?.key ?? null;
+  const shown = filterNotes(rows, query);
+
+  // The note as it is now (saved text, or what's still being saved), for the editor to open.
+  const openNote = selected
+    ? selected.id === null
+      ? { id: null, title: selected.title, body: selected.body }
+      : {
+          id: selected.id,
+          ...(session.unsaved.get(selected.id) ?? {
+            title: data?.find((note) => note.id === selected.id)?.title ?? selected.title,
+            body: data?.find((note) => note.id === selected.id)?.body ?? selected.body,
+          }),
+        }
+    : null;
+
+  const blankDraft = drafts.find(isBlankNote) ?? null;
+
+  // An empty new note is dropped once it's left, as in macOS Notes.
+  const leaveDraftIfBlank = (nextKey: string | null) => {
+    if (blankDraft && blankDraft.key !== nextKey) dropDraft(blankDraft.key);
+  };
+
+  const select = (row: NoteRow) => {
+    leaveDraftIfBlank(row.key);
+    setPickedKey(row.key);
+    setFocusKey(null);
+    if (isNarrow) setNarrowView('editor');
+  };
+
+  const createNew = () => {
+    setQuery('');
+    if (isNarrow) setNarrowView('editor');
+    if (blankDraft) {
+      // One empty note at a time: go back to it.
+      setPickedKey(blankDraft.key);
+      setFocusKey(blankDraft.key);
+      if (blankDraft.key === selectedKey) controls.current?.focus();
+      return;
+    }
+    draftCount.current += 1;
+    const key = `draft-${draftCount.current}`;
+    const draft = { key, title: '', body: '', updatedAt: new Date().toISOString() };
+    setDrafts((current) => [draft, ...current]);
+    setPickedKey(key);
+    setFocusKey(key);
+  };
+
+  const back = () => {
+    leaveDraftIfBlank(null);
+    setNarrowView('list');
+  };
+
+  const onChange = useCallback((key: string, content: NoteInput) => {
+    // Picked for good once written in, so a newer note arriving can't take its place.
+    setPickedKey((current) => current ?? key);
+    setDrafts((current) =>
+      current.some((draft) => draft.key === key)
+        ? current.map((draft) => (draft.key === key ? { ...draft, ...content } : draft))
+        : current,
     );
-  }
+    setLive((current) => ({ ...current, [key]: content }));
+  }, []);
 
-  const list = data ? filterNotes(sortNotes(data), query) : [];
-  const total = data?.length ?? 0;
+  const onSaved = useCallback(
+    (note: Note, key: string) => {
+      setData((current) => withNote(current, note));
+      if (key !== note.id) {
+        setDraftKeys((current) =>
+          current[note.id] === key ? current : { ...current, [note.id]: key },
+        );
+        dropDraft(key);
+      }
+      // Once everything typed is saved, the row shows the saved note itself.
+      if (!session.unsaved.has(note.id)) {
+        setLive((current) => {
+          if (!(key in current)) return current;
+          const { [key]: _done, ...rest } = current;
+          return rest;
+        });
+      }
+    },
+    [setData, session, dropDraft],
+  );
+
+  const forget = useCallback(
+    (id: string | null, key: string) => {
+      if (id) {
+        setData((current) => (current ?? []).filter((note) => note.id !== id));
+        session.unsaved.delete(id);
+      }
+      session.ids.delete(key);
+      session.unsaved.delete(key);
+      dropDraft(key);
+      setLive((current) => {
+        if (!(key in current)) return current;
+        const { [key]: _gone, ...rest } = current;
+        return rest;
+      });
+    },
+    [setData, session, dropDraft],
+  );
+
+  const onRemoved = useCallback((id: string, key: string) => forget(id, key), [forget]);
+
+  // After a delete: the note below it in the list, else the one above.
+  const neighbourOf = (key: string): string | null => {
+    const index = shown.findIndex((row) => row.key === key);
+    const list = index >= 0 ? shown : rows;
+    const at = list.findIndex((row) => row.key === key);
+    return (list[at + 1] ?? list[at - 1])?.key ?? null;
+  };
+
+  const askDelete = () => {
+    if (!selected) return;
+    // An empty new note is just dropped: there's nothing to lose.
+    if (selected.id === null && isBlankNote(selected)) {
+      setPickedKey(neighbourOf(selected.key));
+      dropDraft(selected.key);
+      return;
+    }
+    setIsDeleteOpen(true);
+  };
+
+  const cancelDelete = useCallback(() => setIsDeleteOpen(false), []);
+
+  const confirmDelete = async () => {
+    if (!selected) return;
+    const key = selected.key;
+    const next = neighbourOf(key);
+    setIsDeleting(true);
+    try {
+      // Pending saves first, so a draft that's being created is deleted, not left behind.
+      const id = (await controls.current?.settle()) ?? selected.id;
+      if (id) {
+        try {
+          await deleteNote(workspaceId, id);
+        } catch (cause) {
+          if (!isNotFound(cause)) throw cause;
+        }
+      }
+      forget(id, key);
+      setPickedKey(next);
+      toast('Note deleted');
+      if (isNarrow) setNarrowView('list');
+    } catch (cause) {
+      toast(errorMessage(cause, "Couldn't delete the note."), 'error');
+      // Its editor stopped saving for the delete: open it again.
+      setEditorVersion((version) => version + 1);
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteOpen(false);
+    }
+  };
+
+  const mode = isNarrow ? narrowView : 'wide';
+  const showsList = mode === 'list' || (mode === 'wide' && !isListHidden);
+  const showsEditor = mode !== 'list';
 
   return (
-    <div className="min-h-full">
-      <div className="sticky top-0 z-[1] flex items-center gap-2 border-b border-line-2 bg-surface py-1.5 pl-4 pr-2">
-        <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-[12px] text-ink-3">
-          <NoteIcon size={13} className="shrink-0 text-accent" />
-          {data ? (total === 1 ? '1 note' : `${total} notes`) : ''}
-        </span>
-        <IconButton onClick={reload} disabled={isLoading} aria-label="Refresh" title="Refresh">
-          {isLoading && data ? <Spinner size={12} /> : <RefreshIcon />}
-        </IconButton>
-        <Button size="sm" variant="soft" onClick={() => setOpen({ kind: 'new' })}>
-          <PlusIcon size={12} />
-          New note
-        </Button>
-      </div>
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-surface">
+      <NoteToolbar
+        mode={mode}
+        isListHidden={isListHidden}
+        onToggleList={() => setIsListHidden(!isListHidden)}
+        onBack={back}
+        canDelete={selected !== null && !isDeleting}
+        onDelete={askDelete}
+        canCreate={data !== null}
+        onCreate={createNew}
+        status={selected ? status : 'idle'}
+        query={query}
+        onQuery={setQuery}
+      />
 
-      <div className="p-4">
-        {!data ? (
-          <PanelMessage isLoading={isLoading} error={notes.error} onRetry={reload} />
-        ) : total === 0 ? (
-          <div className="border border-dashed border-line px-4 py-6 text-center text-[13px] text-ink-3">
-            No notes yet. Use New note to jot something down for this workspace.
-          </div>
-        ) : (
-          <>
-            {total > 3 && (
-              <label className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-accent">
-                <SearchIcon size={13} className="shrink-0 text-ink-3" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search notes"
-                  aria-label="Search notes"
-                  className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
+      {!data ? (
+        <div className="p-4">
+          <PanelMessage isLoading={isLoading} error={error} onRetry={reload} />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          {showsList && (
+            <div
+              className={`min-h-0 shrink-0 ${
+                mode === 'wide' ? 'w-[260px] border-r border-line-2' : 'w-full'
+              }`}
+            >
+              <NoteList
+                rows={shown}
+                selectedKey={selectedKey}
+                now={now}
+                emptyText={rows.length === 0 || !query.trim() ? 'No Notes' : 'No Results'}
+                onSelect={select}
+                onOpen={() => {
+                  if (isNarrow) setNarrowView('editor');
+                  else controls.current?.focus();
+                }}
+              />
+            </div>
+          )}
+          {showsEditor && (
+            <div className="min-h-0 min-w-0 flex-1">
+              {selected && openNote ? (
+                <NoteEditor
+                  key={`${selected.key}:${editorVersion}`}
+                  workspaceId={workspaceId}
+                  session={session}
+                  editorKey={selected.key}
+                  initial={openNote}
+                  stamp={selected.updatedAt}
+                  autoFocus={focusKey === selected.key}
+                  controlsRef={controls}
+                  onChange={onChange}
+                  onStatus={setStatus}
+                  onSaved={onSaved}
+                  onRemoved={onRemoved}
                 />
-              </label>
-            )}
-            {list.length === 0 ? (
-              <p className="py-4 text-center text-[13px] text-ink-3">No notes match “{query}”.</p>
-            ) : (
-              <ul className="panel divide-y divide-line-2">
-                {list.map((note) => {
-                  const preview = notePreview(note);
-                  return (
-                    <li key={note.id}>
-                      <button
-                        type="button"
-                        onClick={() => setOpen({ kind: 'edit', note })}
-                        className="flex w-full flex-col gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
-                      >
-                        <span className="flex w-full items-baseline gap-2">
-                          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
-                            {noteLabel(note)}
-                          </span>
-                          <span
-                            className="shrink-0 text-[11.5px] text-ink-3"
-                            title={new Date(note.updatedAt).toLocaleString()}
-                          >
-                            {timeAgo(note.updatedAt)}
-                          </span>
-                        </span>
-                        {preview && (
-                          <span className="line-clamp-2 text-[12.5px] leading-snug text-ink-2">
-                            {preview}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+              ) : (
+                <div className="grid h-full place-items-center p-6 text-center">
+                  <div className="flex flex-col items-center gap-2 text-ink-3">
+                    <NoteIcon size={28} className="text-ink-4" />
+                    <p className="text-[13px] font-medium">No note selected</p>
+                    <p className="text-[12px]">Start one with the new note button above.</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <ConfirmDeleteDialog
+        open={isDeleteOpen}
+        title="Delete this note?"
+        message={
+          <>
+            <strong>{selected ? noteLabel(selected) : ''}</strong> will be deleted for good.
           </>
-        )}
-      </div>
+        }
+        busy={isDeleting}
+        onCancel={cancelDelete}
+        onConfirm={() => void confirmDelete()}
+      />
     </div>
   );
 }

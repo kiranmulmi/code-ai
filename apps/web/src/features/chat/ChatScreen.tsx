@@ -538,7 +538,9 @@ export function ChatScreen({
                   // Keyed by tab, so each tab's content fades in when it's picked.
                   key={shownCenterTab}
                   className={`min-h-0 flex-1 animate-fade-in bg-surface ${
-                    shownCenterTab === 'terminal' || shownCenterTab === 'tree'
+                    shownCenterTab === 'terminal' ||
+                    shownCenterTab === 'tree' ||
+                    shownCenterTab === 'notes'
                       ? 'overflow-hidden'
                       : 'overflow-y-auto'
                   }`}
