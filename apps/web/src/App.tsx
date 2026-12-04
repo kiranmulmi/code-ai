@@ -62,7 +62,10 @@ function AppRoutes() {
   const location = useLocation();
   const navigate = useNavigate();
   // Settings opened from the chat screen: the chat stays underneath, settings in a popup.
-  const background = useSettingsBackground(location);
+  const { background, isChecking } = useSettingsBackground(location);
+
+  // A settings page opened directly: finding the chat to show behind it, not a full page yet.
+  if (isChecking) return <PageLoader />;
 
   return (
     <>
