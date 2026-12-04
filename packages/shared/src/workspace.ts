@@ -181,6 +181,16 @@ const groupName = z
 /** Creating or renaming a sidebar folder. */
 export const workspaceGroupInputSchema = z.object({ name: groupName });
 
+/**
+ * The sidebar's manual order: every folder in order, and the workspaces in order, each with
+ * the folder it's filed in (null: the top level).
+ */
+export const workspaceLayoutSchema = z.object({
+  groups: z.array(z.string().uuid()),
+  workspaces: z.array(z.object({ id: z.string().uuid(), groupId: z.string().uuid().nullable() })),
+});
+
 export type WorkspaceGroupInput = z.input<typeof workspaceGroupInputSchema>;
+export type WorkspaceLayout = z.input<typeof workspaceLayoutSchema>;
 export type WorkspaceInput = z.input<typeof workspaceInputSchema>;
 export type WorkspaceUpdate = z.input<typeof workspaceUpdateSchema>;

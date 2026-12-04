@@ -304,6 +304,14 @@ export class Store {
     return renamed ? toWorkspaceGroup(renamed) : null;
   }
 
+  /** The sidebar's manual order of folders and workspaces, and which folder each is in. */
+  async setWorkspaceLayout(layout: {
+    groups: string[];
+    workspaces: { id: string; groupId: string | null }[];
+  }): Promise<void> {
+    await this.#workspaces.setLayout(layout);
+  }
+
   /** Its workspaces move to the top level; none are deleted. */
   async deleteWorkspaceGroup(id: string): Promise<boolean> {
     if (!isUuid(id)) return false;

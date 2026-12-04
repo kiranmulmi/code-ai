@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   workspaceGroupInputSchema,
   workspaceInputSchema,
+  workspaceLayoutSchema,
   workspaceUpdateSchema,
 } from '@app/shared';
 import { asyncHandler } from '../../lib/async-handler.js';
@@ -55,6 +56,15 @@ export function workspacesRouter(workspaces: WorkspacesService): Router {
     '/workspace-groups/:groupId',
     asyncHandler(async (req, res) => {
       res.json({ data: await workspaces.removeGroup(param(req, 'groupId')) });
+    }),
+  );
+
+  // The sidebar's manual order of folders and workspaces, and which folder each is in.
+  router.put(
+    '/workspace-layout',
+    asyncHandler(async (req, res) => {
+      const layout = parse(workspaceLayoutSchema, req.body);
+      res.json({ data: await workspaces.setLayout(layout) });
     }),
   );
 

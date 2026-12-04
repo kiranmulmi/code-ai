@@ -4,6 +4,7 @@ import type {
   WorkspaceGroup,
   WorkspaceGroupInput,
   WorkspaceInput,
+  WorkspaceLayout,
   WorkspaceUpdate,
 } from '@app/shared';
 import type { AppContext } from '../../context.js';
@@ -61,6 +62,12 @@ export function createWorkspacesService({ store, runs, mcp, tasks }: AppContext)
         throw new NotFoundError("That folder doesn't exist.");
       }
       return { id };
+    },
+
+    /** Saves the sidebar's manual order; GET /workspaces and /workspace-groups follow it. */
+    async setLayout(layout: WorkspaceLayout): Promise<{ ok: true }> {
+      await store.setWorkspaceLayout(layout);
+      return { ok: true };
     },
 
     async remove(id: string): Promise<WorkspaceDeletion> {

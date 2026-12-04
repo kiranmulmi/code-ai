@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { LIMITS, type Workspace, type WorkspaceGroup } from '@app/shared';
@@ -12,13 +12,9 @@ import {
   FolderOpenIcon,
   TrashIcon,
 } from '../../lib/icons';
+import type { DragSourceProps, DropZoneProps } from './useSidebarDrag';
 import { WorkspaceAvatar } from './WorkspaceAvatar';
-
-/** What a dragged workspace row carries; folders and the top-level list accept it. */
-export const WORKSPACE_DRAG_TYPE = 'application/x-code-ai-workspace';
-
-export const isWorkspaceDrag = (event: DragEvent) =>
-  event.dataTransfer.types.includes(WORKSPACE_DRAG_TYPE);
+import type { DropEdge } from './workspaceLayout';
 
 const MENU_BUTTON =
   'absolute right-1 top-1/2 hidden h-5 w-5 -translate-y-1/2 place-items-center rounded text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink group-focus-within:grid group-hover:grid aria-expanded:grid [@media(hover:none)]:grid';
@@ -93,19 +89,34 @@ export function FolderNameInput({
   );
 }
 
-/** A folder's heading: click to open or close it; drop a workspace on it to file it there. */
+/** Where a dragged row would land: a line along the top or the bottom of its parent. */
+export function DropLine({ edge }: { edge: DropEdge }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent ${
+        edge === 'before' ? '-top-px' : '-bottom-px'
+      }`}
+    />
+  );
+}
+
+/**
+ * A folder's heading: click to open or close it; drag it to reorder the folders; drop a
+ * workspace on it to file it there.
+ */
 export function FolderRow({
   group,
   count,
   isRunning,
   isOpen,
   isDropTarget,
+  isDragging,
   onToggle,
   onRename,
   onDelete,
-  onDragOver,
-  onDragLeave,
-  onDrop,
+  drag,
+  drop,
 }: {
   group: WorkspaceGroup;
   count: number;
@@ -113,28 +124,29 @@ export function FolderRow({
   isRunning: boolean;
   isOpen: boolean;
   isDropTarget: boolean;
+  /** This folder is being dragged. */
+  isDragging: boolean;
   onToggle: () => void;
   onRename: () => void;
   onDelete: () => void;
-  onDragOver: (event: DragEvent) => void;
-  onDragLeave: () => void;
-  onDrop: (event: DragEvent) => void;
+  /** Makes the heading draggable (off while searching). */
+  drag: DragSourceProps;
+  /** Takes drops on the heading. */
+  drop: DropZoneProps;
 }) {
   const Icon = isOpen ? FolderOpenIcon : FolderIcon;
   return (
-    <div
-      className="group relative"
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-    >
+    <div className={`group relative ${isDragging ? 'opacity-50' : ''}`} {...drop}>
       <button
         type="button"
+        {...drag}
         onClick={onToggle}
         onDoubleClick={onRename}
         aria-expanded={isOpen}
         title={group.name}
         className={`flex h-[26px] w-full items-center gap-1.5 rounded pl-2.5 pr-2 text-left font-explorer text-[13px] leading-[18px] transition-colors ${
+          drag.draggable ? 'cursor-grab active:cursor-grabbing' : ''
+        } ${
           isDropTarget
             ? 'bg-accent-soft text-ink ring-1 ring-accent'
             : 'text-ink hover:bg-surface-2'
@@ -175,8 +187,10 @@ export function WorkspaceRow({
   isCollapsed,
   isIndented,
   moveItems,
-  onDragStart,
-  onDragEnd,
+  isDragging,
+  dropEdge,
+  drag,
+  drop,
 }: {
   workspace: Workspace;
   isCurrent: boolean;
@@ -186,18 +200,27 @@ export function WorkspaceRow({
   isIndented: boolean;
   /** "Move to …" choices; none (no folders yet) hides the ⋯ button. */
   moveItems: RowMenuItem[];
-  onDragStart: (event: DragEvent) => void;
-  onDragEnd: () => void;
+  /** This workspace is being dragged. */
+  isDragging: boolean;
+  /** A drop here would land above or below this row: a line shows it. */
+  dropEdge: DropEdge | null;
+  /** Makes the row draggable (off when collapsed or searching). */
+  drag: DragSourceProps;
+  /** Takes drops next to this row. */
+  drop: DropZoneProps;
 }) {
   const title = isRunning ? `${workspace.path}\nThe agent is working here` : workspace.path;
 
   return (
-    <li className="group relative animate-slide-in-left">
+    <li
+      className={`group relative animate-slide-in-left ${isDragging ? 'opacity-50' : ''}`}
+      {...drop}
+    >
+      {dropEdge && <DropLine edge={dropEdge} />}
       <Link
         to={`/workspaces/${workspace.id}`}
-        draggable={!isCollapsed}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
+        {...drag}
+        draggable={Boolean(drag.draggable) && !isCollapsed}
         aria-current={isCurrent ? 'page' : undefined}
         aria-label={isCollapsed ? workspace.name : undefined}
         title={isCollapsed ? `${workspace.name}\n${title}` : title}
@@ -208,7 +231,7 @@ export function WorkspaceRow({
               }`
             : `flex h-[26px] items-center gap-1.5 rounded pr-7 font-explorer text-[13px] leading-[18px] transition-colors ${
                 isIndented ? 'pl-[30px]' : 'pl-2.5'
-              } ${
+              } ${drag.draggable ? 'cursor-grab active:cursor-grabbing' : ''} ${
                 isCurrent
                   ? 'bg-accent-soft font-medium text-accent-2'
                   : 'text-ink-3 hover:bg-surface-2 hover:text-ink'

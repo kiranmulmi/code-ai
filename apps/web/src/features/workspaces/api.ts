@@ -9,6 +9,7 @@ import type {
   WorkspaceGroup,
   WorkspaceGroupInput,
   WorkspaceInput,
+  WorkspaceLayout,
   WorkspaceUpdate,
 } from '@app/shared';
 import { buildQuery, jsonBody, request } from '../../lib/api';
@@ -96,4 +97,9 @@ export async function deleteWorkspaceGroup(groupId: string): Promise<void> {
   await request<unknown>(`/workspace-groups/${encodeURIComponent(groupId)}`, {
     method: 'DELETE',
   });
+}
+
+/** Saves the sidebar's manual order: every folder, and every workspace with its folder. */
+export async function saveWorkspaceLayout(layout: WorkspaceLayout): Promise<void> {
+  await request<unknown>('/workspace-layout', jsonBody('PUT', layout));
 }

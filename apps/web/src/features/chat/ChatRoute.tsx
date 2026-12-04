@@ -3,6 +3,7 @@ import { Navigate, useMatch, useParams } from 'react-router-dom';
 import { useStoredState } from '../../lib/useStoredState';
 import { useWorkspaceGroups } from '../workspaces/useWorkspaceGroups';
 import { useWorkspaces } from '../workspaces/useWorkspaces';
+import { arrangeByLayout, orderById } from '../workspaces/workspaceLayout';
 import {
   WORKSPACE_RAIL_WIDTH,
   WORKSPACE_SIDEBAR_MIN_WIDTH,
@@ -79,6 +80,10 @@ export function ChatRoute() {
               all ? all.map((w) => (w.id === id ? { ...w, groupId } : w)) : all,
             )
           }
+          onArranged={(layout) => {
+            workspaces.setData((all) => (all ? arrangeByLayout(all, layout) : all));
+            workspaceGroups.setData((all) => (all ? orderById(all, layout.groups) : all));
+          }}
           onChanged={() => {
             reloadWorkspaces();
             reloadGroups();

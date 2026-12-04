@@ -40,7 +40,7 @@ type WorkspacesFile = z.output<typeof workspacesFileSchema>;
 export class WorkspaceList {
   constructor(readonly file: string) {}
 
-  /** Oldest first. A workspace whose folder is gone shows at the top level. */
+  /** In the saved (manual) order. A workspace whose folder is gone shows at the top level. */
   async list(): Promise<SavedWorkspace[]> {
     const { workspaces, groups } = await this.#read();
     const groupIds = new Set(groups.map((group) => group.id));
@@ -49,7 +49,7 @@ export class WorkspaceList {
     );
   }
 
-  /** The sidebar folders, oldest first. */
+  /** The sidebar folders, in the saved (manual) order. */
   async listGroups(): Promise<SavedWorkspaceGroup[]> {
     return (await this.#read()).groups;
   }
@@ -99,6 +99,35 @@ export class WorkspaceList {
       return {
         file: { ...file, workspaces: file.workspaces.map((w) => (w.id === id ? moved : w)) },
         result: moved,
+      };
+    });
+  }
+
+  /**
+   * Puts the folders and workspaces in the given order and files each listed workspace in
+   * its folder. Unknown ids are skipped, the first of a repeated id wins, and those not
+   * listed keep their order after the listed ones.
+   */
+  async setLayout(layout: {
+    groups: string[];
+    workspaces: { id: string; groupId: string | null }[];
+  }): Promise<void> {
+    return this.#changeFile((file) => {
+      const groupIds = new Set(file.groups.map((group) => group.id));
+      const moves = new Map<string, string | null>();
+      for (const { id, groupId } of layout.workspaces) {
+        if (moves.has(id)) continue;
+        if (groupId !== null && !groupIds.has(groupId)) {
+          throw new InputError("That folder doesn't exist any more.");
+        }
+        moves.set(id, groupId);
+      }
+      const workspaces = inOrder(file.workspaces, [...moves.keys()]).map((w) =>
+        moves.has(w.id) ? { ...w, groupId: moves.get(w.id) ?? null } : w,
+      );
+      return {
+        file: { groups: inOrder(file.groups, layout.groups), workspaces },
+        result: undefined,
       };
     });
   }
@@ -184,6 +213,15 @@ export class WorkspaceList {
       return { file: workspaces === file.workspaces ? file : { ...file, workspaces }, result };
     });
   }
+}
+
+/** `items` with those named in `ids` first, in that order; the rest after, as they were. */
+function inOrder<T extends { id: string }>(items: T[], ids: string[]): T[] {
+  const rank = new Map<string, number>();
+  for (const id of ids) if (!rank.has(id)) rank.set(id, rank.size);
+  const listed = items.filter((item) => rank.has(item.id));
+  listed.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  return [...listed, ...items.filter((item) => !rank.has(item.id))];
 }
 
 function assertFolderFree(

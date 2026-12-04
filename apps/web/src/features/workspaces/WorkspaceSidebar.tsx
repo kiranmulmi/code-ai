@@ -1,6 +1,6 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { AppInfo, Workspace, WorkspaceGroup } from '@app/shared';
+import type { AppInfo, Workspace, WorkspaceGroup, WorkspaceLayout } from '@app/shared';
 import { AccountMenu } from '../auth/AccountMenu';
 import { SidebarLinks } from '../chat/SidebarLinks';
 import { SidebarResizer } from '../chat/SidebarResizer';
@@ -26,16 +26,18 @@ import {
   createWorkspaceGroup,
   deleteWorkspaceGroup,
   renameWorkspaceGroup,
+  saveWorkspaceLayout,
   updateWorkspace,
 } from './api';
+import { useSidebarDrag, type SpotFinder } from './useSidebarDrag';
 import { arrangeWorkspaces } from './workspaceFolders';
+import { edgeOf, type DragItem, type DropSpot } from './workspaceLayout';
 import {
+  DropLine,
   FolderNameInput,
   FolderRow,
   RailFolder,
-  WORKSPACE_DRAG_TYPE,
   WorkspaceRow,
-  isWorkspaceDrag,
 } from './WorkspaceSidebarRows';
 
 /**
@@ -60,15 +62,16 @@ const parseIds = (stored: string | null): string[] => {
 };
 const serializeIds = (ids: string[]) => JSON.stringify(ids);
 
-/** Where a dragged workspace would land: a folder's id, or `top` for no folder. */
-type DropTarget = string | 'top' | null;
+/** How much of a folder heading's height, at its top and bottom, places next to it, not in it. */
+const HEADING_EDGE = 0.25;
 
 /**
  * The workspaces, in a column of their own at the far left of the chat screen (wide screens
  * only; narrower ones switch from the chats drawer). Expanded it lists the folders the user made
  * (open or closed, each with its workspaces) and the workspaces in none, with a search box;
- * collapsed it is a rail of folder icons (hover one for its workspaces) and avatars. A workspace moves into or out of a folder from its ⋯ menu
- * or by dragging it. A workspace where the agent is working shows a spinner (and so does its
+ * collapsed it is a rail of folder icons (hover one for its workspaces) and avatars. The list
+ * keeps the user's own order: drag folders and workspaces to rearrange them (not while
+ * searching, as the list is partial), or move a workspace into or out of a folder from its ⋯ menu. A workspace where the agent is working shows a spinner (and so does its
  * folder); switching stays open, and the run keeps going.
  */
 export function WorkspaceSidebar({
@@ -82,6 +85,7 @@ export function WorkspaceSidebar({
   infoError,
   onToggle,
   onFiled,
+  onArranged,
   onChanged,
 }: {
   current: Workspace | null;
@@ -99,6 +103,8 @@ export function WorkspaceSidebar({
   onToggle: () => void;
   /** Show a workspace in its new folder at once, before the lists load again. */
   onFiled: (workspaceId: string, groupId: string | null) => void;
+  /** Show the folders and workspaces in a dragged new order at once, before they load again. */
+  onArranged: (layout: WorkspaceLayout) => void;
   /** A folder or a workspace's folder changed: load both lists again. */
   onChanged: () => void;
 }) {
@@ -110,8 +116,6 @@ export function WorkspaceSidebar({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<WorkspaceGroup | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget>(null);
 
   const needle = isCollapsed ? '' : query.trim().toLowerCase();
   const arranged = useMemo(
@@ -120,6 +124,7 @@ export function WorkspaceSidebar({
   );
   const firstMatch = arranged.folders.flatMap((f) => f.workspaces)[0] ?? arranged.loose[0];
 
+  const isFolderOpen = (id: string) => Boolean(needle) || !closedIds.includes(id);
   const setOpen = (id: string, isOpen: boolean) =>
     setClosedIds(isOpen ? closedIds.filter((c) => c !== id) : [...closedIds, id]);
 
@@ -183,41 +188,67 @@ export function WorkspaceSidebar({
     return items;
   };
 
-  // Drag a workspace onto a folder to file it there, or onto the list's top level to take it out.
-  const dropHandlers = (target: string | 'top') => ({
-    onDragOver: (event: DragEvent) => {
-      if (!isWorkspaceDrag(event)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.dataTransfer.dropEffect = 'move';
-      if (dropTarget !== target) setDropTarget(target);
-    },
-    onDragLeave: () => setDropTarget((value) => (value === target ? null : value)),
-    onDrop: (event: DragEvent) => {
-      if (!isWorkspaceDrag(event)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setDropTarget(null);
-      const workspace = workspaces.find(
-        (w) => w.id === event.dataTransfer.getData(WORKSPACE_DRAG_TYPE),
-      );
-      if (workspace) moveTo(workspace, target === 'top' ? null : target);
-    },
+  const arrange = (layout: WorkspaceLayout, item: DragItem, spot: DropSpot) => {
+    if (spot.kind === 'into') setOpen(spot.id, true);
+    const name =
+      item.kind === 'folder'
+        ? groups.find((g) => g.id === item.id)?.name
+        : workspaces.find((w) => w.id === item.id)?.name;
+    onArranged(layout);
+    void run(() => saveWorkspaceLayout(layout), `Couldn't move ${name ?? 'it'}.`);
+  };
+  const { drag, spot, dragSource, dropZone } = useSidebarDrag({
+    workspaces,
+    groups,
+    isEnabled: !isCollapsed && !needle,
+    onArrange: arrange,
   });
-  const dragHandlers = (workspace: Workspace) => ({
-    onDragStart: (event: DragEvent) => {
-      event.dataTransfer.setData(WORKSPACE_DRAG_TYPE, workspace.id);
-      event.dataTransfer.effectAllowed = 'move';
-      setDragId(workspace.id);
-    },
-    onDragEnd: () => {
-      setDragId(null);
-      setDropTarget(null);
-    },
-  });
-  const dragged = workspaces.find((w) => w.id === dragId);
-  const isTopDrop = dropTarget === 'top' && Boolean(dragged?.groupId);
+  const dragged = drag?.kind === 'workspace' ? workspaces.find((w) => w.id === drag.id) : undefined;
+  const isTopDrop = spot?.kind === 'top';
 
+  // Next to a workspace: above or below it, in its folder (or at the top level).
+  const besideWorkspace =
+    (workspace: Workspace): SpotFinder =>
+    (event, item) =>
+      item.kind === 'workspace'
+        ? { kind: 'workspace', id: workspace.id, edge: edgeOf(event) }
+        : undefined;
+  // A folder heading's middle files a workspace in the folder. Its top edge puts it after the
+  // open folder above's last workspace, its bottom edge before this open folder's first: right
+  // where the line shows. A dragged folder is left to the folder around (`aroundFolder`).
+  const onHeading =
+    (index: number): SpotFinder =>
+    (event, item) => {
+      const folder = arranged.folders[index];
+      if (item.kind === 'folder' || !folder) return undefined;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const at = (event.clientY - rect.top) / rect.height;
+      const above = arranged.folders[index - 1];
+      const aboveLast = above && isFolderOpen(above.group.id) ? above.workspaces.at(-1) : undefined;
+      const first = isFolderOpen(folder.group.id) ? folder.workspaces[0] : undefined;
+      if (at < HEADING_EDGE && aboveLast) {
+        return { kind: 'workspace', id: aboveLast.id, edge: 'after' };
+      }
+      if (at > 1 - HEADING_EDGE && first)
+        return { kind: 'workspace', id: first.id, edge: 'before' };
+      return { kind: 'into', id: folder.group.id };
+    };
+  // A whole folder: a dragged folder goes above or below it; a workspace goes in it.
+  const aroundFolder =
+    (group: WorkspaceGroup): SpotFinder =>
+    (event, item) =>
+      item.kind === 'folder'
+        ? { kind: 'folder', id: group.id, edge: edgeOf(event) }
+        : { kind: 'into', id: group.id };
+  // Anywhere else in the list: a folder goes last among the folders, and a workspace out of
+  // its folder, to the end of the top level.
+  const lastFolder = arranged.folders.at(-1);
+  const elsewhere: SpotFinder = (_event, item) => {
+    if (item.kind === 'folder') {
+      return lastFolder ? { kind: 'folder', id: lastFolder.group.id, edge: 'after' } : null;
+    }
+    return dragged?.groupId ? { kind: 'top' } : null;
+  };
   const row = (workspace: Workspace, isIndented: boolean) => (
     <WorkspaceRow
       key={workspace.id}
@@ -227,7 +258,10 @@ export function WorkspaceSidebar({
       isCollapsed={isCollapsed}
       isIndented={isIndented}
       moveItems={moveItems(workspace)}
-      {...dragHandlers(workspace)}
+      isDragging={drag?.kind === 'workspace' && drag.id === workspace.id}
+      dropEdge={spot?.kind === 'workspace' && spot.id === workspace.id ? spot.edge : null}
+      drag={dragSource({ kind: 'workspace', id: workspace.id })}
+      drop={dropZone(`workspace:${workspace.id}`, besideWorkspace(workspace))}
     />
   );
 
@@ -322,7 +356,7 @@ export function WorkspaceSidebar({
           isCollapsed ? 'px-2 py-3' : 'px-1.5 pb-2 pt-2'
         }`}
         style={isCollapsed ? undefined : { minWidth: EXPANDED_MIN_WIDTH }}
-        {...(isCollapsed ? {} : dropHandlers('top'))}
+        {...dropZone('list', elsewhere)}
       >
         {isCollapsed ? (
           <ul className="flex flex-col items-center gap-1.5">
@@ -364,11 +398,18 @@ export function WorkspaceSidebar({
               </p>
             )}
             <ul className="flex flex-col">
-              {arranged.folders.map(({ group, workspaces: inside }) => {
+              {arranged.folders.map(({ group, workspaces: inside }, index) => {
                 // A search opens every folder it found something in.
-                const isOpen = Boolean(needle) || !closedIds.includes(group.id);
+                const isOpen = isFolderOpen(group.id);
                 return (
-                  <li key={group.id}>
+                  <li
+                    key={group.id}
+                    className="relative"
+                    {...dropZone(`folder:${group.id}`, aroundFolder(group))}
+                  >
+                    {spot?.kind === 'folder' && spot.id === group.id && (
+                      <DropLine edge={spot.edge} />
+                    )}
                     {renamingId === group.id ? (
                       <FolderNameInput
                         label="Folder name"
@@ -381,11 +422,13 @@ export function WorkspaceSidebar({
                         count={inside.length}
                         isRunning={inside.some((w) => runningWorkspaceIds.has(w.id))}
                         isOpen={isOpen}
-                        isDropTarget={dropTarget === group.id && dragged?.groupId !== group.id}
+                        isDropTarget={spot?.kind === 'into' && spot.id === group.id}
+                        isDragging={drag?.kind === 'folder' && drag.id === group.id}
                         onToggle={() => setOpen(group.id, !isOpen)}
                         onRename={() => setRenamingId(group.id)}
                         onDelete={() => setDeleting(group)}
-                        {...dropHandlers(group.id)}
+                        drag={dragSource({ kind: 'folder', id: group.id })}
+                        drop={dropZone(`heading:${group.id}`, onHeading(index))}
                       />
                     )}
                     {isOpen && inside.length > 0 && (

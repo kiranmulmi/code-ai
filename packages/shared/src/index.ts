@@ -86,6 +86,7 @@ export {
   WORKSPACE_PLANNING,
   workspaceGroupInputSchema,
   workspaceInputSchema,
+  workspaceLayoutSchema,
   workspaceUpdateSchema,
   workspaceSlug,
   type ToolGroup,
@@ -95,6 +96,7 @@ export {
   type WorkspacePlanning,
   type WorkspaceDeletion,
   type WorkspaceInput,
+  type WorkspaceLayout,
   type WorkspaceUpdate,
 } from './workspace.js';
 
