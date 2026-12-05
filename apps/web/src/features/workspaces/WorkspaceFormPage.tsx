@@ -57,7 +57,7 @@ import {
   updateWorkspace,
 } from './api';
 import { FolderPicker } from './FolderPicker';
-import { announceWorkspaceSaved } from './workspaceEvents';
+import { announceWorkspaceSaved, onWorkspaceSaved } from './workspaceEvents';
 import { PanelTabSwitches, ToolGroupSwitches } from './AgentChoices';
 import { APP_NAME } from '../../lib/brand';
 import { EMPTY_VOICE_DRAFT, VoiceSettings, type VoiceDraft } from '../voice/VoiceSettings';
@@ -335,6 +335,34 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
   useEffect(() => {
     onDirtyChange.current?.(isDirty);
   }, [isDirty]);
+  // Saved elsewhere (e.g. by the agent from a chat): show the new values, unless the form has
+  // unsaved changes of its own.
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  useEffect(() => {
+    if (!workspaceId) return;
+    let isCurrent = true;
+    const unsubscribe = onWorkspaceSaved(() => {
+      if (isDirtyRef.current) return;
+      fetchWorkspace(workspaceId)
+        .then((workspace) => {
+          if (!isCurrent || isDirtyRef.current) return;
+          setLoaded(workspace);
+          setName(workspace.name);
+          setFolderPath(workspace.path);
+          setDisabledTools(workspace.disabledTools);
+          setHasTerminalTab(workspace.hasTerminalTab);
+          setHasGitTab(workspace.hasGitTab);
+          setVoice(workspace.voice ? { isOn: true, ...workspace.voice } : EMPTY_VOICE_DRAFT);
+          setQuickChatModelId(workspace.quickChatModelId ?? '');
+        })
+        .catch(() => {});
+    });
+    return () => {
+      isCurrent = false;
+      unsubscribe();
+    };
+  }, [workspaceId]);
 
   const save = async (write: () => Promise<Workspace>, message: string) => {
     setErrors({});

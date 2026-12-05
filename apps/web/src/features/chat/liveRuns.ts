@@ -1,10 +1,11 @@
 // Runs this tab started, kept outside any screen: switching workspace or chat unmounts the chat
 // screen, but the run's stream keeps being read here, so it never gets cut off.
 import { useSyncExternalStore } from 'react';
-import type { ChatSummary, RunRequest } from '@app/shared';
+import type { AppSection, ChatSummary, RunRequest } from '@app/shared';
 import { errorMessage } from '../../lib/api';
 import { parseStreamEvent, readEventData } from '../../lib/sse';
 import { startRun } from './api';
+import { announceAppChange, watchAppChanges } from './appSettingsChanges';
 import {
   conversationReducer,
   type ConversationAction,
@@ -38,9 +39,13 @@ export type RunHandlers = {
   onMessagesReturned: (texts: string[], reason: string) => void;
 };
 
-/** For every screen: a run's chat became known, or a run ended. */
+/**
+ * For every screen: a run's chat became known, the agent changed an app setting (`section`
+ * null: one it couldn't tell, so refresh them all), or a run ended.
+ */
 export type RunNews =
   | { type: 'chat'; workspaceId: string; chat: ChatSummary }
+  | { type: 'app_settings'; workspaceId: string; section: AppSection | null }
   | { type: 'end'; workspaceId: string; chatId: string | null };
 
 type Entry = {
@@ -174,6 +179,11 @@ async function stream(key: number, entry: Entry, request: RunRequest): Promise<v
     }
     pending = '';
   };
+  // The agent changed an app setting: show it on every open page.
+  const followAppChanges = watchAppChanges((section) => {
+    announceAppChange(section);
+    tellNews({ type: 'app_settings', workspaceId: entry.view.workspaceId, section });
+  });
 
   try {
     const body = await startRun(request, new AbortController().signal);
@@ -198,6 +208,7 @@ async function stream(key: number, entry: Entry, request: RunRequest): Promise<v
         entry.readIds.add(event.id);
         updateQueue(key, (queued) => queued.filter((message) => message.id !== event.id));
       }
+      followAppChanges(event);
       dispatch({ type: 'event', event, at: Date.now() });
     }
     flush();

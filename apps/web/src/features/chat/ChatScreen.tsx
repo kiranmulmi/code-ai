@@ -199,6 +199,9 @@ export function ChatScreen({
   useEffect(
     () =>
       onRunNews((news) => {
+        // Workspace, instructions, agent settings, MCP, plugins and models reload through their
+        // own events (appSettingsChanges); this handles the workspace's lists.
+        if (news.type === 'app_settings') return;
         if (news.type === 'end') reloadWorkspaces();
         if (news.workspaceId !== workspaceId) return;
         if (news.type === 'chat') {
@@ -348,6 +351,20 @@ export function ChatScreen({
     isBusy: isWorkspaceBusy,
   });
   const { reload: reloadCustomize } = customizeData;
+  // The agent changed the workspace's specialists, skills, notes or memory from a chat
+  // (change_app_settings): their lists and the sidebar counts load again (null: all of them).
+  useEffect(
+    () =>
+      onRunNews((news) => {
+        if (news.type !== 'app_settings' || news.workspaceId !== workspaceId) return;
+        const { section } = news;
+        if (section === null || section === 'agents') reloadCustomize('agents');
+        if (section === null || section === 'skills') reloadCustomize('skills');
+        if (section === null || section === 'memory') reloadCustomize('memory');
+        if (section === null || section === 'notes') reloadNotes();
+      }),
+    [workspaceId, reloadCustomize, reloadNotes],
+  );
   /**
    * Opens a page's tab (after the others) or, when it's open already, just shows it: from the
    * sidebar, or e.g. Instructions from the new chat's card.

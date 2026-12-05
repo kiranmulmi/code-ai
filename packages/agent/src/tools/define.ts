@@ -6,6 +6,7 @@ import type { MemoryStore } from '../memory/long-term.js';
 import type { WorkspaceTasks } from '../background-tasks.js';
 import type { Board } from '../team/board.js';
 import type { PluginWorkshop } from './plugins.js';
+import type { AppControl } from './app-settings.js';
 
 /** Asks the user a question mid-run and resolves with their answer (or that they skipped it). */
 export type AskUserFn = (question: UserQuestion) => Promise<QuestionAnswer>;
@@ -60,6 +61,8 @@ export interface ToolContext {
   describeImage?: ((attachmentId: string, question: string) => Promise<string>) | null;
   /** tool plugins (list/test/save_tool_plugin); null when the app keeps none */
   plugins?: PluginWorkshop | null;
+  /** the app's settings (read_app_settings / change_app_settings); null when the app passes none */
+  appControl?: AppControl | null;
   /** aborted when the user stops the run: long tools (run_command) stop early */
   signal?: AbortSignal;
   /** delegate_task: runs a sub-agent; null when sub-agents are off (and inside a sub-agent) */

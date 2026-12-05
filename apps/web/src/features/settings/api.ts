@@ -17,8 +17,13 @@ export async function saveSettings(
   input: AgentSettingsInput,
 ): Promise<AgentSettings> {
   const saved = await request<AgentSettings>(path(workspaceId), jsonBody('PUT', input));
-  window.dispatchEvent(new Event(EVENT));
+  announceSettingsSaved();
   return saved;
+}
+
+/** Tells every reader that agent settings changed (also when the agent changed them). */
+export function announceSettingsSaved(): void {
+  window.dispatchEvent(new Event(EVENT));
 }
 
 /** Calls `onSaved` whenever agent settings are saved. Returns the unsubscribe function. */

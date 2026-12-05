@@ -86,6 +86,12 @@ export type {
   PluginWorkshop,
   SavedPluginReport,
 } from './tools/plugins.js';
+export {
+  APP_SETTINGS_TOOLS,
+  changeAppSettings,
+  readAppSettings,
+  type AppControl,
+} from './tools/app-settings.js';
 export { parseReview, type Review } from './critic.js';
 export { imageDataUrl, type AttachmentStore } from './attachments.js';
 export { BackgroundTasks, type WorkspaceTasks } from './background-tasks.js';

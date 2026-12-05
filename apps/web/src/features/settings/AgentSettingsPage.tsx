@@ -36,7 +36,7 @@ import { useToast } from '../../lib/toast';
 import { ModelOptions } from '../models/ModelOptions';
 import { useModels } from '../models/useModels';
 import { fetchWorkspace } from '../workspaces/api';
-import { fetchSettings, saveSettings } from './api';
+import { fetchSettings, onSettingsSaved, saveSettings } from './api';
 import {
   ChoiceList,
   DependentGroup,
@@ -247,6 +247,28 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
   useEffect(() => {
     onDirtyChange.current?.(hasChanges);
   }, [hasChanges]);
+  // Saved elsewhere (e.g. by the agent from a chat): show the new values, unless the form has
+  // unsaved changes of its own.
+  const hasChangesRef = useRef(hasChanges);
+  hasChangesRef.current = hasChanges;
+  useEffect(() => {
+    if (!workspaceId) return;
+    let isCurrent = true;
+    const unsubscribe = onSettingsSaved(() => {
+      if (hasChangesRef.current) return;
+      fetchSettings(workspaceId)
+        .then((settings) => {
+          if (!isCurrent || hasChangesRef.current) return;
+          setSaved(settings);
+          setDraft(toDraft(settings));
+        })
+        .catch(() => {});
+    });
+    return () => {
+      isCurrent = false;
+      unsubscribe();
+    };
+  }, [workspaceId]);
 
   if (!workspaceId) return <Navigate to="/" replace />;
 

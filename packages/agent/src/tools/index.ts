@@ -26,6 +26,7 @@ import { fetchPage } from './fetch-page.js';
 import { DELEGATE_TOOL_NAME, makeDelegateTask } from './delegate.js';
 import { postNote, readNotes } from './notes.js';
 import { PLUGIN_BUILD_TOOLS, listToolPlugins, saveToolPlugin, testToolPlugin } from './plugins.js';
+import { APP_SETTINGS_TOOLS } from './app-settings.js';
 import { BUILT_IN_SPECIALISTS, type Specialist } from '../team/specialists.js';
 
 const TOOLS: readonly AnyTool[] = [
@@ -153,6 +154,7 @@ export function buildToolset(
     readOnly = false,
     specialists = BUILT_IN_SPECIALISTS,
     plugins = false,
+    appControl = false,
   }: {
     /** offer delegate_task (the main agent, with sub-agents on) */
     subagents?: boolean;
@@ -164,15 +166,25 @@ export function buildToolset(
     specialists?: readonly Specialist[];
     /** offer the tools that build tool plugins (the app keeps plugins) */
     plugins?: boolean;
+    /**
+     * offer read_app_settings / change_app_settings (the app passes `appControl`). In no tool
+     * group, so they stay on whatever the workspace turns off; a read-only specialist only
+     * gets read_app_settings.
+     */
+    appControl?: boolean;
   } = {},
 ): Toolset {
   const base = readOnly
     ? TOOLS.filter((t) => !t.needsApproval && !QUIET_WRITES.has(t.name))
     : [...TOOLS];
   const pluginTools = plugins ? PLUGIN_TOOLS.filter((t) => !readOnly || !t.needsApproval) : [];
+  const appTools: AnyTool[] = appControl
+    ? APP_SETTINGS_TOOLS.filter((t) => !readOnly || !t.needsApproval)
+    : [];
   const own = [
     ...base,
     ...pluginTools,
+    ...appTools,
     ...(notes ? [postNote, readNotes] : []),
     ...(subagents ? [makeDelegateTask(specialists)] : []),
   ];

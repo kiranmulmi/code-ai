@@ -27,6 +27,7 @@ import type { Chat, Store } from './store.js';
 import type { RunRecord } from './workspace-data.js';
 import { pluginWorkshop } from './plugin-workshop.js';
 import { runnableMcpServers } from './workspace-mcp.js';
+import { appControl } from './app-control.js';
 import { recordRunActivity } from './run-activity.js';
 
 export interface RunInChatArgs {
@@ -101,6 +102,8 @@ export async function runInChat({
     tasks: tasks?.forWorkspace(workspace.id, chat.id),
     // Tool plugins can be written, tested and saved from the chat.
     plugins: pluginWorkshop(store, workspace, mcp),
+    // The app's settings can be read and (with approval) changed from the chat.
+    appControl: appControl(store, workspace, mcp),
   });
 
   const fromSeq = rows.length;

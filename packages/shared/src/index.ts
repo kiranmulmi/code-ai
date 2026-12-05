@@ -304,3 +304,13 @@ export {
   type WorkspaceVoice,
   type WorkspaceVoiceInput,
 } from './voice.js';
+
+export {
+  APP_ACTIONS,
+  APP_SECTIONS,
+  APP_SETTINGS_READ_TOOL,
+  APP_SETTINGS_WRITE_TOOL,
+  type AppAction,
+  type AppChangeInput,
+  type AppSection,
+} from './app-control.js';

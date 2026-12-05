@@ -75,6 +75,7 @@ import {
   buildToolset,
 } from './tools/index.js';
 import { LIST_TOOL_PLUGINS, type PluginWorkshop } from './tools/plugins.js';
+import type { AppControl } from './tools/app-settings.js';
 import { Board } from './team/board.js';
 import {
   BUILT_IN_SPECIALISTS,
@@ -190,6 +191,8 @@ export interface AgentOptions extends AgentRunOptions {
   skills?: SkillStore;
   /** tool plugins: the agent can write, test and save them from the chat (list_tool_plugins) */
   plugins?: PluginWorkshop;
+  /** the app's settings: the agent reads and changes them from the chat (read_app_settings / change_app_settings) */
+  appControl?: AppControl;
   /** tool groups the workspace turned off: not sent, and refused if called */
   disabledTools?: readonly ToolGroup[];
   /** the workspace's background tasks (BackgroundTasks.forWorkspace); without it commands can't run in the background */
@@ -434,6 +437,7 @@ export function createAgent(options: AgentOptions): Agent {
     readOnly: specialist?.readOnly ?? false,
     specialists,
     plugins: options.plugins !== undefined,
+    appControl: options.appControl !== undefined,
   });
   const teamSection = canDelegate ? ('lead' as const) : specialist;
   const plannerPrompt = buildPlannerPrompt(toolset.summary);
@@ -465,6 +469,8 @@ export function createAgent(options: AgentOptions): Agent {
   // Rebuilt at the start of each run with the workspace's skills as they are then.
   // Without the planning step the model is told to make its own plans.
   const hasPlanningStep = config.planning === 'auto';
+  // The app settings guidance only when the tools are offered.
+  const hasAppControl = options.appControl !== undefined;
   // Kept in its sections too, for the token usage breakdown.
   let systemSections = systemPromptSections(
     instructions,
@@ -474,6 +480,7 @@ export function createAgent(options: AgentOptions): Agent {
     disabledTools,
     {
       hasPlanningStep,
+      hasAppControl,
       isSubagent,
       team: teamSection,
       maxParallelSubagents: config.maxParallelSubagents,
@@ -495,6 +502,7 @@ export function createAgent(options: AgentOptions): Agent {
     skills: skillStore,
     tasks: options.tasks ?? null,
     plugins: options.plugins ?? null,
+    appControl: options.appControl ?? null,
     askUser,
     loadTools: toolset.deferred.size ? loadTools : null,
     signal,
@@ -776,6 +784,7 @@ export function createAgent(options: AgentOptions): Agent {
       {
         hasPlanningStep,
         hasAttachments,
+        hasAppControl,
         isSubagent,
         team: teamSection,
         maxParallelSubagents: config.maxParallelSubagents,
