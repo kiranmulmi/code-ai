@@ -103,7 +103,7 @@ export function ChatView({
         ref={log.ref}
         onScroll={log.onScroll}
         aria-live="polite"
-        className={`min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-5 sm:px-6 ${
+        className={`relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-5 sm:px-6 ${
           !isLoading && isEmpty ? 'dot-grid' : ''
         }`}
       >

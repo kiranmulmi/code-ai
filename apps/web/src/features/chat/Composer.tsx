@@ -293,7 +293,7 @@ export function Composer({
           setIsDragging(false);
           dropPaths(event);
         }}
-        className={`relative mx-auto w-full max-w-[1000px] cursor-text rounded-2xl border bg-surface shadow-card transition-[border-color,box-shadow] duration-150 focus-within:border-accent-soft focus-within:shadow-float focus-within:ring-4 focus-within:ring-accent-bg ${
+        className={`relative mx-auto w-full max-w-[1000px] cursor-text rounded-2xl border bg-surface shadow-card transition-[border-color] duration-150 focus-within:border-line-strong ${
           isDragging
             ? 'border-accent ring-4 ring-accent-bg'
             : 'border-line hover:border-line-strong'
