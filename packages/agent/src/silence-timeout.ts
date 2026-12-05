@@ -1,22 +1,24 @@
-// A watchdog for model calls that go quiet. Some servers (and proxies in front of them) think for
-// minutes without streaming anything, then send a tiny tool call. A call that sends nothing for
-// too long is stopped, so the caller can ask again with a nudge to act. Once output streams the
-// watchdog is off: a call that is answering is never cut short.
+// A watchdog for model calls that think without acting. Some servers (and proxies in front of
+// them) think for minutes, hidden or as streamed reasoning, then send a tiny tool call. A call
+// that does not act for too long is stopped, so the caller can ask again with a nudge to act.
+// Only real action turns the watchdog off (visible text or a tool-call piece): streamed
+// reasoning does not, but once the model acts the call is never cut short.
 import { StoppedError } from './errors.js';
 import type { CallModel } from './llm.js';
 
-/** A model call stopped by the watchdog: nothing streamed for `seconds`. Not a user stop. */
+/** A model call stopped by the watchdog: no action for `seconds`. Not a user stop. */
 export class SilentCallError extends Error {
   constructor(readonly seconds: number) {
-    super(`The model sent nothing for ${seconds}s, so the call was stopped.`);
+    super(`The model thought for ${seconds}s without acting, so the call was stopped.`);
     this.name = 'SilentCallError';
   }
 }
 
 /**
- * `caller` with a watchdog: when no piece of output (text, reasoning, tool call) arrives within
- * `seconds` of the call starting, the call is aborted and fails with SilentCallError. The
- * request's own signal still works as before: a user stop stays a StoppedError.
+ * `caller` with a watchdog: when no action (visible text or a tool-call piece) arrives within
+ * `seconds` of the call starting, the call is aborted and fails with SilentCallError. Reasoning
+ * pieces don't count: a model that only streams its thinking is still stopped. The request's own
+ * signal still works as before: a user stop stays a StoppedError.
  */
 export function withSilenceTimeout(caller: CallModel, seconds: number): CallModel {
   return async (request) => {
@@ -25,8 +27,9 @@ export function withSilenceTimeout(caller: CallModel, seconds: number): CallMode
       ? AbortSignal.any([request.signal, watchdog.signal])
       : watchdog.signal;
     const timer = setTimeout(() => watchdog.abort(), seconds * 1000);
-    // The first piece of output turns the watchdog off.
-    const heard =
+    // The first piece of action turns the watchdog off. onOutput and onReasoning are passed on
+    // untouched: they also carry reasoning, which is thinking, not acting.
+    const acted =
       <T extends unknown[]>(next?: (...args: T) => void) =>
       (...args: T) => {
         clearTimeout(timer);
@@ -36,9 +39,8 @@ export function withSilenceTimeout(caller: CallModel, seconds: number): CallMode
       return await caller({
         ...request,
         signal,
-        onOutput: heard(request.onOutput),
-        onText: heard(request.onText),
-        onReasoning: heard(request.onReasoning),
+        onText: acted(request.onText),
+        onAction: acted(request.onAction),
       });
     } catch (error) {
       // llm.ts turns any abort into a StoppedError (and doesn't retry it): only the watchdog's

@@ -876,9 +876,10 @@ export function createAgent(options: AgentOptions): Agent {
             caller,
           );
         /**
-         * A step that sent nothing for the sub-agent step timeout (a long hidden think) is
-         * stopped and asked once more with a nudge to act. That retry has no watchdog, so a slow
-         * but working model still gets its step done; if it fails, the error goes on as usual.
+         * A step that did not act for the sub-agent step timeout (a long think, hidden or
+         * streamed as reasoning) is stopped and asked once more with a nudge to act. The retry
+         * has the same watchdog; if it also goes without acting, the step fails with a clear
+         * error (no further retries).
          */
         const callStepWatched = async () => {
           try {
@@ -887,10 +888,15 @@ export function createAgent(options: AgentOptions): Agent {
             if (!(error instanceof SilentCallError)) throw error;
             logger.record({ type: 'slow_step', seconds: error.seconds, action: 'retry' });
             try {
-              return await callStep({ nudge: true, caller: callModel });
+              return await callStep({ nudge: true });
             } catch (retryError) {
-              if (!(retryError instanceof StoppedError) && !isStopped()) {
-                logger.record({ type: 'slow_step', seconds: error.seconds, action: 'gave_up' });
+              if (retryError instanceof StoppedError || isStopped()) throw retryError;
+              logger.record({ type: 'slow_step', seconds: error.seconds, action: 'gave_up' });
+              if (retryError instanceof SilentCallError) {
+                throw new Error(
+                  `The sub-agent step was stopped twice for thinking ${retryError.seconds}s without acting (slow step timeout), so it gave up.`,
+                  { cause: retryError },
+                );
               }
               throw retryError;
             }
@@ -1309,9 +1315,9 @@ export function createAgent(options: AgentOptions): Agent {
     const release = await subagentSlot();
     try {
       if (isStopped()) throw new StoppedError();
+      // Each sub-agent of the batch gets its fair share of what is left of this message's budget.
       const remainingTokens = budget.maxTotalTokens - budget.budgetTokens();
-      const sharedTokens = Math.floor(remainingTokens / share);
-      const tokensLeft = Math.max(sharedTokens, 100000);
+      const tokensLeft = Math.max(0, Math.floor(remainingTokens / share));
       if (tokensLeft <= 0)
         throw new Error('The token budget is used up. Finish without a sub-agent.');
       const from: ApprovalSource = { subagent: label, specialist: chosen.name };

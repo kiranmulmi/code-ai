@@ -18,6 +18,7 @@ import { ChatList } from './ChatList';
 import { AccountMenu } from '../auth/AccountMenu';
 import { SidebarLinks } from './SidebarLinks';
 import { SidebarResizer } from './SidebarResizer';
+import { NAV_GROUP_LABEL, navIconClass, navRowClass } from './sidebarNav';
 import type { useSidebarWidth } from './useSidebarWidth';
 
 /**
@@ -40,15 +41,14 @@ function WorkspaceSettingsRow({
   const isRouteOpen = useLocation().pathname.replace(/\/+$/, '') === to;
   const openSettings = useOpenSettingsPage();
   const tab = page === 'settings' ? 'workspace-settings' : 'agent-settings';
-  const iconBox = (
-    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
-      {icon}
-    </span>
+  const content = (isActive: boolean) => (
+    <>
+      <span aria-hidden className={navIconClass(isActive)}>
+        {icon}
+      </span>
+      <span className="min-w-0 truncate">{label}</span>
+    </>
   );
-  const rowClass = (isActive: boolean) =>
-    `flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium transition-colors ${
-      isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-subtle hover:text-ink'
-    }`;
 
   // In the chat screen the page opens as a center tab.
   if (openSettings) {
@@ -59,10 +59,9 @@ function WorkspaceSettingsRow({
         onClick={() => openSettings.open(tab)}
         aria-current={isActive ? 'page' : undefined}
         title={label}
-        className={`${rowClass(isActive)} w-full text-left`}
+        className={navRowClass(isActive)}
       >
-        {iconBox}
-        <span className="min-w-0 truncate">{label}</span>
+        {content(isActive)}
       </button>
     );
   }
@@ -74,18 +73,18 @@ function WorkspaceSettingsRow({
       aria-label={isOpen ? `Close ${label.toLowerCase()}` : label}
       aria-current={isOpen ? 'page' : undefined}
       title={isOpen ? 'Back to the chat' : label}
-      className={rowClass(isOpen)}
+      className={navRowClass(isOpen)}
     >
-      {iconBox}
-      <span className="min-w-0 truncate">{label}</span>
+      {content(isOpen)}
     </Link>
   );
 }
 
 /**
- * The brand, the open workspace's name, new chat, search and the workspace's chats, with the
- * settings links and the workspace switcher at the bottom: a column on wide screens
- * (collapsible, sliding away as its column shrinks), a drawer on small ones.
+ * The brand, the open workspace's name, new chat, search and the workspace's chats, then the
+ * middle section's views (Workspace), Customize, the settings links and the workspace switcher:
+ * a column on wide screens (collapsible, sliding away as its column shrinks), a drawer on small
+ * ones.
  */
 export function ChatSidebar({
   isOpen,
@@ -107,6 +106,7 @@ export function ChatSidebar({
   onNewChat,
   onRenamed,
   onDeleted,
+  views,
   customize,
 }: {
   isOpen: boolean;
@@ -131,6 +131,8 @@ export function ChatSidebar({
   onNewChat: () => void;
   onRenamed: (chat: ChatSummary) => void;
   onDeleted: (chatId: string) => void;
+  /** The Workspace group (`ViewNav`: agent tree, terminal, git diff, notes), below the chats. */
+  views?: ReactNode;
   /** The Customize group (`CustomizeNav`), above the settings links. */
   customize?: ReactNode;
 }) {
@@ -252,16 +254,17 @@ export function ChatSidebar({
           onDeleted={onDeleted}
         />
 
-        {/* What shapes the agent here (Instructions, Skills, Agents, Tools, MCP, Memory). */}
-        {customize && (
-          <div className="shrink-0 border-t border-line px-3 pb-2 pt-3">{customize}</div>
+        {/* The middle section's views (Workspace) and what shapes the agent here (Customize). */}
+        {(views || customize) && (
+          <div className="flex shrink-0 flex-col gap-1 border-t border-line px-3 pb-1 pt-1">
+            {views}
+            {customize}
+          </div>
         )}
 
         {/* The workspace's settings at the bottom of the chats sidebar on desktop (xl) */}
-        <div className="hidden shrink-0 xl:block px-3 pb-2">
-          <span className="block px-3 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink-4">
-            Settings
-          </span>
+        <div className="hidden shrink-0 px-3 pb-2 xl:block">
+          <span className={NAV_GROUP_LABEL}>Settings</span>
           {workspace && (
             <>
               <WorkspaceSettingsRow

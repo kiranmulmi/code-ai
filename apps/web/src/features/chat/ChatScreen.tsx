@@ -14,13 +14,7 @@ import { useOpenFiles, type OpenFile, type OpenFiles } from '../panel/files/useO
 import { useMemories } from '../panel/memory/useMemories';
 import { SkillDialogProvider } from '../skills/SkillDialogProvider';
 import { useSkills } from '../skills/useSkills';
-import {
-  parseCenterTab,
-  parsePanelTab,
-  visibleCenterTabs,
-  type CenterTab,
-  type PanelTab,
-} from '../panel/panelTabs';
+import { parsePanelTab, visibleCenterTabs, type PanelTab } from '../panel/panelTabs';
 import { GitPanel } from '../panel/git/GitPanel';
 import { useGitChangeCount } from '../panel/git/useGitChangeCount';
 import { NotesPanel } from '../panel/notes/NotesPanel';
@@ -31,7 +25,14 @@ import { SidePanel } from '../panel/SidePanel';
 import { usePanelWidth } from '../panel/usePanelWidth';
 import { CustomizeNav } from '../customize/CustomizeNav';
 import { CustomizeView } from '../customize/CustomizeView';
-import { isCustomizePage, PAGE_TAB, pageTabId, type PageTab } from '../customize/pageTabs';
+import {
+  isCustomizePage,
+  isViewPage,
+  PAGE_TAB,
+  pageTabId,
+  type PageTab,
+  type ViewTab,
+} from '../customize/pageTabs';
 import { useCustomizeData } from '../customize/useCustomizeData';
 import { AgentSettingsView } from '../settings/AgentSettingsView';
 import { useWorkspace } from '../workspaces/useWorkspace';
@@ -41,6 +42,7 @@ import { rememberLastWorkspace } from '../workspaces/lastWorkspace';
 import { improvePrompt, saveChatSettings } from './api';
 import { ChatHeader, fileTabId } from './ChatHeader';
 import { ChatSidebar } from './ChatSidebar';
+import { ViewNav } from './ViewNav';
 import { ChatView } from './ChatView';
 import { AutoApproveToggle } from './AutoApproveToggle';
 import { ModelControls } from './ModelControls';
@@ -55,18 +57,19 @@ import { APP_NAME } from '../../lib/brand';
 const parseFlag = (stored: string | null) => stored === 'true';
 
 /**
- * What the middle section shows: the remembered fixed tab (chat, terminal, git, notes), an open
- * file, or a page opened from the chats sidebar. One value, so exactly one of them is active.
+ * What the middle section shows: the chat, an open file, or a page opened from the chats sidebar
+ * (a Workspace view, a Customize page or a settings page). One value, so exactly one is active.
  */
 type CenterItem =
-  { kind: 'fixed' } | { kind: 'file'; path: string } | { kind: 'page'; page: PageTab };
+  { kind: 'chat' } | { kind: 'file'; path: string } | { kind: 'page'; page: PageTab };
 
-const FIXED: CenterItem = { kind: 'fixed' };
+const CHAT: CenterItem = { kind: 'chat' };
 
 /**
  * The chat screen for one workspace: the chats sidebar, the open chat, and the side panel
- * (files, tasks). The Customize pages (instructions, skills, agents, tools, MCP, memory) and the
- * workspace's settings open from the chats sidebar as closable tabs, beside the chat and the open
+ * (files, tasks). The Workspace views (agent tree, terminal, git diff, notes), the Customize pages
+ * (instructions, skills, agents, tools, MCP, memory) and the workspace's settings open from the
+ * chats sidebar as closable tabs, beside the chat and the open
  * files. `chatId` is null for a new chat. The workspace sidebar is ChatRoute's,
  * to its left, so it stays put while this screen is replaced by another workspace's.
  */
@@ -118,10 +121,9 @@ export function ChatScreen({
   const panelWidth = usePanelWidth();
   const sidebarWidth = useSidebarWidth();
   const [tab, setTab] = useStoredState<PanelTab>('agent.panelTab', parsePanelTab);
-  const [centerTab, setCenterTab] = useStoredState<CenterTab>('agent.centerTab', parseCenterTab);
-  /** The middle section's active tab; a file or page that's no longer open falls back to `FIXED`. */
-  const [selected, setSelected] = useState<CenterItem>(FIXED);
-  /** Pages opened from the chats sidebar, as tabs between the fixed ones and the files. */
+  /** The middle section's active tab; a file or page that's no longer open falls back to `CHAT`. */
+  const [selected, setSelected] = useState<CenterItem>(CHAT);
+  /** Pages opened from the chats sidebar, as tabs between the chat and the files. */
   const [openPages, setOpenPages] = useState<PageTab[]>([]);
   /** Pages with unsaved changes (the Instructions draft is tracked by `instructionsDraft`). */
   const [dirtyPages, setDirtyPages] = useState<ReadonlySet<PageTab>>(() => new Set());
@@ -242,11 +244,11 @@ export function ChatScreen({
   }, [workspace.error, navigate, toast]);
 
   // On a small screen the drawers cover the chat, so opening another chat closes them.
-  // Opening a chat (or a new one) from the sidebar shows it, in place of a Customize page.
+  // Opening a chat (or a new one) from the sidebar shows it, in place of a page.
   useEffect(() => {
     setIsSidebarOpen(false);
     setIsPanelDrawerOpen(false);
-    setSelected((current) => (current.kind === 'page' ? FIXED : current));
+    setSelected((current) => (current.kind === 'page' ? CHAT : current));
   }, [chatId]);
 
   const workspaceName = workspace.data?.name;
@@ -259,33 +261,43 @@ export function ChatScreen({
       : APP_NAME;
   }, [chatTitle, workspaceName]);
 
-  // Terminal and Git diff (tabs beside the chat) each show only when the workspace turns them
-  // on; a remembered one that's hidden here shows the chat instead (and comes back where it's on).
+  // Terminal and Git diff (Workspace views) each show only when the workspace turns them on; an
+  // open tab of one turned off closes (below).
   const hasTerminalTab = workspace.data?.hasTerminalTab ?? false;
   const hasGitTab = workspace.data?.hasGitTab ?? false;
   const optionalTabs = useMemo(
     () => ({ terminal: hasTerminalTab, git: hasGitTab }),
     [hasTerminalTab, hasGitTab],
   );
-  const centerTabs = visibleCenterTabs(optionalTabs);
-  const shownCenterTab = centerTabs.includes(centerTab) ? centerTab : 'chat';
+  const viewTabs = useMemo(
+    () => visibleCenterTabs(optionalTabs).filter((tab): tab is ViewTab => tab !== 'chat'),
+    [optionalTabs],
+  );
+  const hasWorkspace = workspace.data !== undefined;
+  useEffect(() => {
+    if (!hasWorkspace) return;
+    setOpenPages((pages) => {
+      const kept = pages.filter((page) => !isViewPage(page) || viewTabs.includes(page));
+      return kept.length === pages.length ? pages : kept;
+    });
+  }, [hasWorkspace, viewTabs]);
   const gitChanges = useGitChangeCount(workspaceId, hasGitTab, isWorkspaceBusy);
-  // Loaded here so an open note's list survives switching tabs; reloaded when picked.
+  // Loaded here so the list survives closing the Notes tab; reloaded when its tab is picked.
   const notes = useNotes(workspaceId);
   const { reload: reloadNotes } = notes;
   // The Instructions page's unsaved text (null: unchanged), kept here so it survives tab switches.
   const [instructionsDraft, setInstructionsDraft] = useState<string | null>(null);
-  // Files opened from the Files panel, as editor tabs after the fixed ones. Not remembered across
+  // Files opened from the Files panel, as editor tabs after the chat and the pages. Not remembered across
   // reloads: a tab's unsaved draft couldn't come back anyway.
   const openFiles = useOpenFiles(workspaceId);
   // The open files and pages belong to the workspace (the hook empties its file list itself).
   useEffect(() => {
-    setSelected(FIXED);
+    setSelected(CHAT);
     setOpenPages([]);
     setDirtyPages(new Set());
     setInstructionsDraft(null);
   }, [workspaceId]);
-  // A path left over from a closed file shows the fixed tab underneath instead.
+  // A path left over from a closed file (or page) shows the chat instead.
   const shownFile =
     selected.kind === 'file' && openFiles.files.some((open) => open.path === selected.path)
       ? selected.path
@@ -294,11 +306,12 @@ export function ChatScreen({
     selected.kind === 'page' && openPages.includes(selected.page) ? selected.page : null;
   const isFileShown = shownFile !== null;
   const isPageShown = shownPage !== null;
-  const isFixedShown = !isFileShown && !isPageShown;
-  const selectCenterTab = (next: CenterTab) => {
-    if (next === 'notes' && (shownCenterTab !== 'notes' || !isFixedShown)) reloadNotes();
-    setSelected(FIXED);
-    setCenterTab(next);
+  const isChatShown = !isFileShown && !isPageShown;
+  const showChat = () => setSelected(CHAT);
+  /** Shows an open page's tab; Notes reloads its list when it comes into view. */
+  const showPage = (page: PageTab) => {
+    if (page === 'notes' && shownPage !== 'notes') reloadNotes();
+    setSelected({ kind: 'page', page });
   };
   const { openFile, closeFile } = openFiles;
   const openFileTab = useCallback(
@@ -323,7 +336,7 @@ export function ChatScreen({
     // Like VS Code, closing the shown tab shows its right neighbour, else its left one.
     if (path === shownFile) {
       const neighbour = openFiles.files[index + 1] ?? openFiles.files[index - 1];
-      setSelected(neighbour ? { kind: 'file', path: neighbour.path } : FIXED);
+      setSelected(neighbour ? { kind: 'file', path: neighbour.path } : CHAT);
     }
     closeFile(path);
   };
@@ -342,7 +355,7 @@ export function ChatScreen({
   const openPage = (page: PageTab) => {
     if (isCustomizePage(page)) reloadCustomize(page);
     setOpenPages((pages) => (pages.includes(page) ? pages : [...pages, page]));
-    setSelected({ kind: 'page', page });
+    showPage(page);
     setIsSidebarOpen(false);
   };
   /** Stable, since each page reports its dirty state from an effect that depends on it. */
@@ -362,10 +375,11 @@ export function ChatScreen({
     if (index < 0) return;
     if (isPageDirty(page) && !window.confirm(`Close ${PAGE_TAB[page].label} without saving?`))
       return;
-    // As with files: the shown tab's right neighbour, else its left one, else the fixed tab.
+    // As with files: the shown tab's right neighbour, else its left one, else the chat.
     if (page === shownPage) {
       const neighbour = openPages[index + 1] ?? openPages[index - 1];
-      setSelected(neighbour ? { kind: 'page', page: neighbour } : FIXED);
+      if (neighbour) showPage(neighbour);
+      else showChat();
     }
     setOpenPages((pages) => pages.filter((open) => open !== page));
     setPageDirty(page, false);
@@ -387,7 +401,7 @@ export function ChatScreen({
   const { reset } = conversation;
   const startNewChat = () => {
     setIsSidebarOpen(false);
-    setSelected((current) => (current.kind === 'page' ? FIXED : current));
+    setSelected((current) => (current.kind === 'page' ? CHAT : current));
     if (chatId) navigate(workspacePath);
     else reset();
   };
@@ -413,7 +427,8 @@ export function ChatScreen({
   const columns =
     'lg:grid-cols-[minmax(0,1fr)_var(--panel-col)] xl:grid-cols-[var(--sidebar-col)_minmax(0,1fr)_var(--panel-col)]';
   const workspaceList = workspaces.data ?? [];
-  const isChatShown = isFixedShown && shownCenterTab === 'chat';
+  const shownView = shownPage && isViewPage(shownPage) ? shownPage : null;
+  const shownCustomizePage = shownPage && isCustomizePage(shownPage) ? shownPage : null;
   const openSettings: OpenSettingsPage = {
     open: openPage,
     active: shownPage === 'workspace-settings' || shownPage === 'agent-settings' ? shownPage : null,
@@ -461,35 +476,57 @@ export function ChatScreen({
               onNewChat={startNewChat}
               onRenamed={onRenamed}
               onDeleted={onDeleted}
+              views={
+                <ViewNav
+                  views={viewTabs}
+                  active={shownView}
+                  onSelect={(view) => {
+                    if (view === shownView) {
+                      showChat();
+                      setIsSidebarOpen(false);
+                    } else openPage(view);
+                  }}
+                  isTreeLive={isBusy}
+                  gitChanges={gitChanges}
+                />
+              }
               customize={
                 <CustomizeNav
                   data={customizeData}
-                  active={shownPage && isCustomizePage(shownPage) ? shownPage : null}
-                  onOpen={openPage}
+                  active={shownCustomizePage}
+                  onOpen={(section) => {
+                    if (section === shownCustomizePage) {
+                      showChat();
+                      setIsSidebarOpen(false);
+                    } else openPage(section);
+                  }}
                 />
               }
             />
             <div className="flex min-h-0 min-w-0 flex-col bg-surface">
               <ChatHeader
                 title={chatId ? (chatTitle ?? 'Chat') : 'New chat'}
-                tabs={centerTabs}
-                tab={isFixedShown ? shownCenterTab : null}
-                onTab={selectCenterTab}
-                liveTabs={isBusy ? ['tree'] : undefined}
+                isChatActive={isChatShown}
+                onSelectChat={showChat}
                 pages={openPages.map((page) => ({ page, isDirty: isPageDirty(page) }))}
                 activePage={shownPage}
-                onSelectPage={(page) => setSelected({ kind: 'page', page })}
+                onSelectPage={showPage}
                 onClosePage={closePage}
                 files={openFiles.files.map(({ path, isDirty }) => ({ path, isDirty }))}
                 activeFile={shownFile}
                 onSelectFile={(path) => setSelected({ kind: 'file', path })}
                 onCloseFile={closeFileTab}
-                gitChanges={gitChanges}
                 isPanelShown={isPanelShown}
                 onTogglePanel={togglePanel}
                 onShowSidebar={isSidebarCollapsed ? () => setIsSidebarCollapsed(false) : undefined}
+                isTreeLive={isBusy}
+                gitChanges={gitChanges}
               />
-              {/* Every open page stays mounted (just hidden), so its unsaved edits and scroll survive. */}
+              {/*
+               * Every open page stays mounted (just hidden), so its unsaved edits and scroll survive,
+               * as do a view's state (the terminal's session and output, the agent tree's pick, open
+               * diffs). The terminal refits itself when it shows again (its ResizeObserver).
+               */}
               {openPages.map((page) => {
                 const isShown = page === shownPage;
                 return (
@@ -501,10 +538,24 @@ export function ChatScreen({
                     hidden={!isShown}
                     data-panel-body
                     className={`min-h-0 flex-1 bg-surface ${
-                      isCustomizePage(page) ? 'overflow-hidden' : 'overflow-y-auto'
+                      isCustomizePage(page) || (isViewPage(page) && page !== 'git')
+                        ? 'overflow-hidden'
+                        : 'overflow-y-auto'
                     } ${isShown ? 'block' : 'hidden'}`}
                   >
-                    {isCustomizePage(page) ? (
+                    {page === 'tree' ? (
+                      <AgentTreePanel
+                        state={conversation.state}
+                        isBusy={isBusy}
+                        onOpenChat={showChat}
+                      />
+                    ) : page === 'terminal' ? (
+                      <TerminalPanel workspaceId={workspaceId} />
+                    ) : page === 'git' ? (
+                      <GitPanel workspaceId={workspaceId} isBusy={isWorkspaceBusy} />
+                    ) : page === 'notes' ? (
+                      <NotesPanel workspaceId={workspaceId} notes={notes} />
+                    ) : isCustomizePage(page) ? (
                       <CustomizeView
                         workspaceId={workspaceId}
                         workspace={workspace}
@@ -529,38 +580,6 @@ export function ChatScreen({
                   </div>
                 );
               })}
-              {isFixedShown && shownCenterTab !== 'chat' && (
-                <div
-                  id="center-body"
-                  role="tabpanel"
-                  aria-labelledby={`center-tab-${shownCenterTab}`}
-                  data-panel-body
-                  // Keyed by tab, so each tab's content fades in when it's picked.
-                  key={shownCenterTab}
-                  className={`min-h-0 flex-1 animate-fade-in bg-surface ${
-                    shownCenterTab === 'terminal' ||
-                    shownCenterTab === 'tree' ||
-                    shownCenterTab === 'notes'
-                      ? 'overflow-hidden'
-                      : 'overflow-y-auto'
-                  }`}
-                >
-                  {shownCenterTab === 'tree' && (
-                    <AgentTreePanel
-                      state={conversation.state}
-                      isBusy={isBusy}
-                      onOpenChat={() => selectCenterTab('chat')}
-                    />
-                  )}
-                  {shownCenterTab === 'terminal' && <TerminalPanel workspaceId={workspaceId} />}
-                  {shownCenterTab === 'git' && (
-                    <GitPanel workspaceId={workspaceId} isBusy={isWorkspaceBusy} />
-                  )}
-                  {shownCenterTab === 'notes' && (
-                    <NotesPanel workspaceId={workspaceId} notes={notes} />
-                  )}
-                </div>
-              )}
               {/* Every open file stays mounted (just hidden), so its draft, undo and scroll survive. */}
               {openFiles.files.map((open, index) => {
                 const isShown = isFileShown && open.path === shownFile;

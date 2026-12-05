@@ -58,6 +58,11 @@ export interface ModelRequest {
   onOutput?: (piece: string) => void;
   /** Called with each piece of reasoning ("thinking") text, for servers that stream it. */
   onReasoning?: (piece: string) => void;
+  /**
+   * Called when a piece of real action streams in: visible text, a refusal or a tool-call piece.
+   * Never for reasoning, so a caller can tell a model that acts from one that only thinks.
+   */
+  onAction?: () => void;
   /** Cancels the call (the user stopped the run). */
   signal?: AbortSignal;
   /**
@@ -103,6 +108,7 @@ export function createModelCaller(config: ModelSettings): CallModel {
     onText,
     onOutput,
     onReasoning,
+    onAction,
     signal,
   }) {
     if (!config.model) {
@@ -162,10 +168,12 @@ export function createModelCaller(config: ModelSettings): CallModel {
             content += delta.content;
             streamed = true;
             onText?.(delta.content);
+            onAction?.();
             output(delta.content);
           }
           if (delta.refusal) {
             refusal = (refusal ?? '') + delta.refusal;
+            onAction?.();
             output(delta.refusal);
           }
           // Not in OpenAI's types: the reasoning text some servers stream (DeepSeek, vLLM, Ollama,
@@ -180,6 +188,7 @@ export function createModelCaller(config: ModelSettings): CallModel {
           // Tool calls arrive in pieces: the first piece has the id and name, later
           // pieces add to the arguments string. `index` says which call a piece is for.
           for (const piece of delta.tool_calls ?? []) {
+            onAction?.();
             const i = piece.index ?? pieces.length;
             const call = (pieces[i] ??= {
               id: '',

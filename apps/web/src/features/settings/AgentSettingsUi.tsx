@@ -409,6 +409,7 @@ export function ToggleCard({
   onChange,
   isChanged = false,
   isFlat = false,
+  note,
 }: {
   title: string;
   description: string;
@@ -417,6 +418,8 @@ export function ToggleCard({
   isChanged?: boolean;
   /** a plain row inside a card, instead of a card of its own */
   isFlat?: boolean;
+  /** a muted hint under the description, e.g. why the setting has no effect right now */
+  note?: ReactNode;
 }) {
   return (
     <div
@@ -441,6 +444,7 @@ export function ToggleCard({
           {isChanged && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Edited" />}
         </div>
         <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{description}</p>
+        {note && <p className="mt-1 text-[11.5px] leading-snug text-ink-4">{note}</p>}
       </div>
       <Switch isOn={isOn} onChange={onChange} label={title} />
     </div>

@@ -6,7 +6,8 @@ export type PanelTab = (typeof PANEL_TABS)[number];
 /**
  * The tabs of the middle section: the chat itself, the agent tree (the main agent and its
  * sub-agents at work), the workspace's terminal, what changed in git, and the user's own notes.
- * (The Customize pages open from the chats sidebar.)
+ * All but the chat are picked from the chats sidebar (`ViewNav`) and open as closable page tabs,
+ * like the Customize pages (`PageTab`).
  */
 export const CENTER_TABS = ['chat', 'tree', 'terminal', 'git', 'notes'] as const;
 
@@ -40,9 +41,4 @@ export const PANEL_TAB_LABEL: Record<PanelTab | CenterTab, string> = {
 
 export function parsePanelTab(stored: string | null): PanelTab {
   return PANEL_TABS.find((tab) => tab === stored) ?? 'files';
-}
-
-export function parseCenterTab(stored: string | null): CenterTab {
-  // Old Instructions / Customize tabs (now pages opened from the sidebar) fall back to the chat.
-  return CENTER_TABS.find((tab) => tab === stored) ?? 'chat';
 }

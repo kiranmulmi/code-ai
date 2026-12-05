@@ -8,6 +8,7 @@ import { errorMessage } from '../../lib/api';
 import { BrainIcon, GearIcon, InstallIcon, PlusIcon, WarnIcon } from '../../lib/icons';
 import { useInstallApp } from '../../lib/installApp';
 import { useToast } from '../../lib/toast';
+import { NAV_GROUP_LABEL, navIconClass, navRowClass } from './sidebarNav';
 
 const ROW = 'flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-ink-2';
 
@@ -37,11 +38,11 @@ function SidebarLink({
         type="button"
         onClick={() => openSettings.open(page)}
         aria-current={isActive ? 'page' : undefined}
-        className={`flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13px] font-medium transition-colors ${
-          isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-subtle hover:text-ink'
-        }`}
+        className={navRowClass(isActive)}
       >
-        {iconBox}
+        <span aria-hidden className={navIconClass(isActive)}>
+          {icon}
+        </span>
         <span className="min-w-0 truncate">{label}</span>
       </button>
     );
@@ -135,9 +136,7 @@ export function SidebarLinks({
       )}
       {hasWorkspace && (
         <>
-          <span className="block px-3 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink-4">
-            Settings
-          </span>
+          <span className={NAV_GROUP_LABEL}>Settings</span>
           <SidebarLink
             to={`/workspaces/${workspaceId}/settings`}
             icon={<GearIcon size={12} />}

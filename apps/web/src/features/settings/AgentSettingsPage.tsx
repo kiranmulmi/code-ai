@@ -570,6 +570,7 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
               isOn={draft.subagentReasoning}
               isChanged={isChanged('subagentReasoning')}
               onChange={(isOn) => set('subagentReasoning', isOn)}
+              note={subagentReasoningNote(draft.subagentModelId, models.data)}
             />
             {numberField(
               'subagentStepTimeoutSeconds',
@@ -655,6 +656,23 @@ function GroupLabel({ children, isChanged }: { children: ReactNode; isChanged: b
       {isChanged && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Edited" />}
     </div>
   );
+}
+
+/**
+ * Why "Let sub-agents reason" does nothing: the agent only sends a reasoning effort to models
+ * marked as reasoning models. Checks the sub-agent model, or the default one when none (or a
+ * deleted one) is picked. Null when it does apply, or the models haven't loaded.
+ */
+function subagentReasoningNote(
+  modelId: string | null,
+  models: readonly ModelProfile[] | null,
+): string | null {
+  if (!models) return null;
+  const picked = models.find((m) => m.id === modelId);
+  const model = picked ?? models.find((m) => m.isDefault && m.category === 'chat');
+  if (!model || model.supportsReasoning) return null;
+  const who = picked ? model.name : `${model.name} (the default chat model)`;
+  return `${who} isn't marked as a reasoning model, so this setting has no effect. Turn on "Reasoning effort" for it in Settings → Models if its server supports it.`;
 }
 
 /** Picks a saved model for sub-agents or the reviewer; empty means the chat's model. */

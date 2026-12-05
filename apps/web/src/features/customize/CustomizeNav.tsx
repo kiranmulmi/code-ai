@@ -7,6 +7,7 @@ import {
   TerminalIcon,
   WrenchIcon,
 } from '../../lib/icons';
+import { NAV_COUNT, NAV_GROUP_LABEL, navIconClass, navRowClass } from '../chat/sidebarNav';
 import type { CustomizeSection } from './sections';
 import type { CustomizeData } from './useCustomizeData';
 
@@ -52,10 +53,7 @@ export function CustomizeNav({
 
   return (
     <div role="group" aria-labelledby="customize-nav-label">
-      <span
-        id="customize-nav-label"
-        className="block px-3 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink-4"
-      >
+      <span id="customize-nav-label" className={NAV_GROUP_LABEL}>
         Customize
       </span>
       <div className="flex flex-col">
@@ -71,16 +69,9 @@ export function CustomizeNav({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onOpen(id)}
               title={isActive ? 'Back to the chat' : `${info.label}: ${info.hint}`}
-              className={`flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-3 text-left text-[13px] font-medium transition-colors ${
-                isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-subtle hover:text-ink'
-              }`}
+              className={navRowClass(isActive)}
             >
-              <span
-                aria-hidden
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ${
-                  isActive ? 'bg-accent text-on-accent' : 'bg-accent-soft text-accent-2'
-                }`}
-              >
+              <span aria-hidden className={navIconClass(isActive)}>
                 {info.icon}
               </span>
               <span className="min-w-0 flex-1 truncate">{info.label}</span>
@@ -99,10 +90,7 @@ export function CustomizeNav({
               ) : (
                 count.value !== null &&
                 count.value > 0 && (
-                  <span
-                    title={`${count.value} ${count.title}`}
-                    className="shrink-0 text-[10.5px] font-semibold tabular-nums text-ink-3"
-                  >
+                  <span title={`${count.value} ${count.title}`} className={NAV_COUNT}>
                     {count.value}
                   </span>
                 )

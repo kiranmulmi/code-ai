@@ -8,8 +8,8 @@ import { deleteChat, renameChat } from './api';
 import { groupChatsByDay } from './chatGroups';
 import { ChatListItem } from './ChatListItem';
 
-/** Chats shown at first, and how many more each "Load more" adds. */
-const PAGE_SIZE = 15;
+/** How many chats the sidebar shows before "Show more" appears. */
+const VISIBLE_CHAT_LIMIT = 8;
 
 const SHIMMER =
   'block animate-shimmer rounded-md bg-[linear-gradient(90deg,var(--surface-2)_0%,var(--line-2)_50%,var(--surface-2)_100%)] bg-[length:200%_100%] motion-reduce:animate-none';
@@ -65,29 +65,32 @@ export function ChatList({
 
   const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
-  // Back to one page when the workspace changes.
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const [limitFor, setLimitFor] = useState(workspaceId);
-  if (limitFor !== workspaceId) {
-    setLimitFor(workspaceId);
-    setLimit(PAGE_SIZE);
+  // Back to the first few when the workspace changes.
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [expandedFor, setExpandedFor] = useState(workspaceId);
+  if (expandedFor !== workspaceId) {
+    setExpandedFor(workspaceId);
+    setIsExpanded(false);
   }
 
   const needle = query.trim().toLowerCase();
   const { groups, hiddenCount } = useMemo(() => {
-    // A search looks through every chat; otherwise one page at a time, always reaching the open chat.
-    if (needle) {
-      const matching = (chats ?? []).filter((chat) => chat.title.toLowerCase().includes(needle));
-      return { groups: groupChatsByDay(matching), hiddenCount: 0 };
-    }
-    const all = chats ?? [];
+    // A search looks through every chat; otherwise the first few, always reaching the open chat.
+    const all = needle
+      ? (chats ?? []).filter((chat) => chat.title.toLowerCase().includes(needle))
+      : (chats ?? []);
     const activeIndex = all.findIndex((chat) => chat.id === activeChatId);
-    const shown = Math.max(limit, activeIndex + 1);
+    const shownCount =
+      needle || isExpanded ? all.length : Math.max(VISIBLE_CHAT_LIMIT, activeIndex + 1);
     return {
-      groups: groupChatsByDay(all.slice(0, shown)),
-      hiddenCount: Math.max(0, all.length - shown),
+      groups: groupChatsByDay(all.slice(0, shownCount)),
+      hiddenCount: Math.max(0, all.length - shownCount),
     };
-  }, [chats, needle, limit, activeChatId]);
+  }, [chats, needle, isExpanded, activeChatId]);
+
+  // The toggle appears when there is something to reveal or to collapse back to.
+  const showToggleButton =
+    !needle && (chats?.length ?? 0) > VISIBLE_CHAT_LIMIT && (isExpanded || hiddenCount > 0);
 
   return (
     <>
@@ -132,11 +135,11 @@ export function ChatList({
         )}
 
         {groups.map((group) => (
-          <section key={group.label} aria-label={group.label} className="pt-3">
-            <h2 className="px-7 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-4">
+          <section key={group.label} aria-label={group.label} className="pt-2">
+            <h2 className="px-7 pb-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-4">
               {group.label}
             </h2>
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col">
               {group.chats.map((chat) => {
                 const isActive = chat.id === activeChatId;
                 return (
@@ -155,17 +158,16 @@ export function ChatList({
           </section>
         ))}
 
-        {hiddenCount > 0 && (
+        {showToggleButton && (
           <button
             type="button"
-            onClick={() => setLimit((current) => current + PAGE_SIZE)}
-            className="mx-3 mt-1 flex items-center gap-2.5 rounded-r-xl py-1.5 pl-4 pr-2 text-left text-[12px] font-medium text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
+            onClick={() => setIsExpanded((current) => !current)}
+            className="mx-3 mt-0.5 flex h-[26px] items-center gap-2 rounded-r-xl pl-4 pr-2 text-left text-[12px] font-medium text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
           >
             <span aria-hidden className="grid h-4 w-4 shrink-0 place-items-center">
-              <ChevronRightIcon size={11} className="rotate-90" />
+              <ChevronRightIcon size={11} className={isExpanded ? '-rotate-90' : 'rotate-90'} />
             </span>
-            Load more
-            <span className="text-[10.5px] tabular-nums text-ink-4">({hiddenCount})</span>
+            {isExpanded ? 'Show less' : `Show ${hiddenCount} more`}
           </button>
         )}
       </div>

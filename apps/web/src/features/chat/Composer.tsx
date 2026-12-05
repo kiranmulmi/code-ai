@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { ATTACHMENT_LIMITS, attachmentKind, type Attachment, type Usage } from '@app/shared';
-import { PATH_DRAG_TYPE, desktopPathOf, droppedPathsText, quoteIfSpaced } from '../../lib/dragPath';
+import { PATH_DRAG_TYPE, desktopPathOf } from '../../lib/dragPath';
 import { Spinner } from '../../components/Spinner';
 import { errorMessage } from '../../lib/api';
 import { PaperclipIcon, SendIcon, StopIcon, WandIcon } from '../../lib/icons';
@@ -10,6 +18,19 @@ import { AttachmentChip } from './AttachmentChip';
 import { ImagePreview, type PreviewImage } from './ImagePreview';
 import { ChatUsageLine } from './ChatUsageLine';
 import type { ConversationState } from './conversation';
+import {
+  EMPTY_DRAFT,
+  edit,
+  insert,
+  pathPiece,
+  plainDraft,
+  prepend,
+  removeToken,
+  segments,
+  serialize,
+  type Draft,
+  type Piece,
+} from './pathTokens';
 import type { ReturnedDraft } from './useConversation';
 import { useDraftAttachments } from './useDraftAttachments';
 import { DictationButton } from '../voice/DictationButton';
@@ -28,7 +49,8 @@ const BOX_TEXT =
  * The message box: Enter sends, Shift+Enter adds a line. `controls` pick the model. Files
  * can be attached with the paperclip or pasted; they upload right away. Files and folders
  * dropped on the box (from the Files panel, or Finder / File Explorer in the desktop app) only
- * put their full path in the text.
+ * put their path in the text: the box shows their name, highlighted, and the message sent has
+ * the full path.
  */
 export function Composer({
   workspaceId,
@@ -81,24 +103,26 @@ export function Composer({
   /** Voice mode (hands-free voice chat), started by the waveform button. */
   voice?: VoiceMode;
 }) {
-  const [value, setValue] = useState('');
+  // What's typed: the text the box shows, and the dropped paths in it (see pathTokens.ts).
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const value = draft.text;
   // Files or folders being dragged over the box: dropping them inserts their paths.
   const [isDragging, setIsDragging] = useState(false);
   const toast = useToast();
   // The wand: rewriting, the draft it replaced (for Undo), and why it failed.
   const [isImproving, setIsImproving] = useState(false);
-  const [beforeImprove, setBeforeImprove] = useState<string | null>(null);
+  const [beforeImprove, setBeforeImprove] = useState<Draft | null>(null);
   const [improveError, setImproveError] = useState<string | null>(null);
 
   const improve = () => {
-    const draft = value.trim();
-    if (!draft || isImproving || !hasModel) return;
+    if (!value.trim() || isImproving || !hasModel) return;
     setIsImproving(true);
     setImproveError(null);
-    onImprove(value)
+    const before = draft;
+    onImprove(serialize(before))
       .then((text) => {
-        setBeforeImprove(value);
-        setValue(text);
+        setBeforeImprove(before);
+        setDraft(plainDraft(text));
         ref.current?.focus();
       })
       .catch((cause: unknown) => setImproveError(errorMessage(cause, "Couldn't improve it.")))
@@ -106,11 +130,14 @@ export function Composer({
   };
   const undoImprove = () => {
     if (beforeImprove === null) return;
-    setValue(beforeImprove);
+    setDraft(beforeImprove);
     setBeforeImprove(null);
     ref.current?.focus();
   };
   const ref = useRef<HTMLTextAreaElement>(null);
+  // Behind the box: the same text, with the dropped paths' names highlighted.
+  const mirror = useRef<HTMLDivElement>(null);
+  const hasPaths = draft.tokens.length > 0;
   const picker = useRef<HTMLInputElement>(null);
   const files = useDraftAttachments(workspaceId);
   // The attached image open in the previewer, by its draft key.
@@ -129,14 +156,21 @@ export function Composer({
 
   useAutoHeight(ref, value, MAX_HEIGHT);
 
+  // The highlights scroll with the box's text (typing at the end scrolls it too).
+  useLayoutEffect(() => {
+    if (mirror.current && ref.current) mirror.current.scrollTop = ref.current.scrollTop;
+  });
+
   useEffect(() => {
     if (!disabled) ref.current?.focus();
   }, [disabled, focusKey]);
 
   useEffect(() => {
     if (!restoreDraft) return;
-    setValue((current) =>
-      current.trim() ? `${restoreDraft.text}\n\n${current}` : restoreDraft.text,
+    setDraft((current) =>
+      current.text.trim()
+        ? prepend(current, `${restoreDraft.text}\n\n`)
+        : plainDraft(restoreDraft.text),
     );
     ref.current?.focus();
   }, [restoreDraft]);
@@ -144,15 +178,16 @@ export function Composer({
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSubmit) return;
+    const message = serialize(draft);
     if (isSteering) {
-      onSteer(value);
-      setValue('');
+      onSteer(message);
+      setDraft(EMPTY_DRAFT);
       setBeforeImprove(null);
       setImproveError(null);
       return;
     }
-    onSend(value, files.ready);
-    setValue('');
+    onSend(message, files.ready);
+    setDraft(EMPTY_DRAFT);
     setBeforeImprove(null);
     setImproveError(null);
     files.clear();
@@ -162,18 +197,27 @@ export function Composer({
   const isPathDrag = (event: DragEvent) =>
     event.dataTransfer.types.includes(PATH_DRAG_TYPE) || event.dataTransfer.types.includes('Files');
 
-  /** Dropped files and folders: their full paths go in the box; nothing is attached. */
+  /**
+   * Dropped files and folders: their paths go in the box (shown by name); nothing is attached.
+   * The browser tells only the name of a file from the computer, so that's all that goes in.
+   */
   const dropPaths = (event: DragEvent) => {
     const fromPanel = event.dataTransfer.getData(PATH_DRAG_TYPE);
     if (fromPanel) {
-      insertAtCaret(quoteIfSpaced(fromPanel));
+      insertAtCaret([pathPiece(fromPanel)]);
       return;
     }
     const dropped = Array.from(event.dataTransfer.files);
     if (!dropped.length) return;
-    const { text, missing } = droppedPathsText(dropped, (file) => desktopPathOf(file as File));
-    insertAtCaret(text);
-    if (missing.length) {
+    let isMissing = false;
+    insertAtCaret(
+      dropped.map((file) => {
+        const path = desktopPathOf(file);
+        if (!path) isMissing = true;
+        return pathPiece(path ?? file.name);
+      }),
+    );
+    if (isMissing) {
       toast(
         'The browser shares only the names of files dropped from your computer, not where they are. Drag from the Files panel, or use the desktop app, to get full paths.',
         'warning',
@@ -181,40 +225,45 @@ export function Composer({
     }
   };
 
-  /** Put `text` where the caret is (or in place of the selection), spaced from its neighbours. */
-  const insertAtCaret = (text: string) => {
+  /** Put the caret at `caret` once the box shows the new text. */
+  const placeCaret = (caret: number) => {
     const box = ref.current;
-    const start = box?.selectionStart ?? value.length;
-    const end = box?.selectionEnd ?? value.length;
-    const before = value.slice(0, start);
-    const after = value.slice(end);
-    const lead = before && !/\s$/.test(before) ? ' ' : '';
-    const trail = after && !/^\s/.test(after) ? ' ' : '';
-    const inserted = `${lead}${text}${trail}`;
-    setValue(before + inserted + after);
-    const caret = before.length + inserted.length;
     requestAnimationFrame(() => {
       box?.focus();
       box?.setSelectionRange(caret, caret);
     });
   };
 
+  /**
+   * Put text and paths where the caret is (or in place of the selection), separated by spaces
+   * and spaced from their neighbours.
+   */
+  const insertAtCaret = (pieces: Piece[]) => {
+    const box = ref.current;
+    const start = box?.selectionStart ?? value.length;
+    const end = box?.selectionEnd ?? value.length;
+    const next = insert(draft, start, end, pieces);
+    setDraft(next.draft);
+    placeCaret(next.caret);
+  };
+  const insertText = (text: string) => insertAtCaret([text]);
+
   /** Dictated text sent straight away (the send arrow while recording), after what's typed. */
   const sendDictated = (text: string) => {
-    const message = value.trim() ? `${value.trimEnd()} ${text}` : text;
+    const message = value.trim() ? `${serialize(draft).trimEnd()} ${text}` : text;
     if (isSteering) {
-      if (disabled || isStopping) return insertAtCaret(text);
+      if (disabled || isStopping) return insertText(text);
       onSteer(message);
     } else {
-      if (disabled || !hasModel || files.isUploading) return insertAtCaret(text);
+      if (disabled || !hasModel || files.isUploading) return insertText(text);
       onSend(message, files.ready);
       files.clear();
     }
-    setValue('');
+    setDraft(EMPTY_DRAFT);
     setBeforeImprove(null);
     setImproveError(null);
   };
-  const dictation = useDictation({ workspaceId, onText: insertAtCaret, onSend: sendDictated });
+  const dictation = useDictation({ workspaceId, onText: insertText, onSend: sendDictated });
   const isDictating = dictation.state !== 'idle' && dictation.state !== 'starting';
   const canSendDictated = isSteering
     ? !disabled && !isStopping
@@ -250,7 +299,7 @@ export function Composer({
       >
         {isDragging && (
           <div className="pointer-events-none absolute inset-0 z-10 grid animate-fade-in place-items-center rounded-2xl bg-accent-soft text-[13px] font-medium text-accent">
-            Drop to insert the full path
+            Drop to insert the path
           </div>
         )}
         {files.drafts.length > 0 && (
@@ -279,11 +328,41 @@ export function Composer({
           </div>
         )}
         <div className="relative">
+          {hasPaths && (
+            // The same text and layout as the box, under it: it draws the text, with each path's
+            // name as a chip, while the box on top keeps the caret and selection. The highlight
+            // adds no width (only a background and a ring), so both lay out the text alike.
+            <div
+              ref={mirror}
+              aria-hidden
+              className={`${BOX_TEXT} pointer-events-none absolute inset-0 overflow-hidden text-ink`}
+            >
+              {segments(draft).map((run, index) =>
+                run.isPath ? (
+                  <span
+                    key={index}
+                    className="rounded-[4px] bg-accent-bg text-accent-2 shadow-[0_0_0_2px_var(--accent-bg)] [box-decoration-break:clone]"
+                  >
+                    {run.text}
+                  </span>
+                ) : (
+                  run.text
+                ),
+              )}
+              {/* A last empty line still takes its height, as in the box. */}
+              {'\u200b'}
+            </div>
+          )}
           <textarea
             ref={ref}
             rows={2}
             value={value}
-            onChange={(event) => setValue(event.target.value)}
+            onChange={(event) =>
+              setDraft(edit(draft, event.target.value, event.target.selectionEnd))
+            }
+            onScroll={(event) => {
+              if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop;
+            }}
             onPaste={(event) => {
               // A pasted screenshot or file is attached; pasted text goes in as usual.
               if (event.clipboardData.files.length === 0) return;
@@ -291,9 +370,20 @@ export function Composer({
               files.add(event.clipboardData.files);
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 submit();
+                return;
+              }
+              // A path goes as a whole: Backspace after its name, or Delete before it.
+              if ((event.key === 'Backspace' || event.key === 'Delete') && hasPaths) {
+                const box = event.currentTarget;
+                const removed = removeToken(draft, box.selectionStart, box.selectionEnd, event.key);
+                if (!removed) return;
+                event.preventDefault();
+                setDraft(removed.draft);
+                placeCaret(removed.caret);
               }
             }}
             placeholder={
@@ -305,7 +395,11 @@ export function Composer({
             }
             name="message"
             aria-label="Message"
-            className={`${BOX_TEXT} relative block w-full resize-none bg-transparent text-ink caret-ink outline-none placeholder:text-ink-3 focus-visible:outline-none`}
+            className={`${BOX_TEXT} relative block w-full resize-none bg-transparent caret-ink outline-none placeholder:text-ink-3 focus-visible:outline-none ${
+              hasPaths
+                ? 'text-transparent selection:bg-[color-mix(in_srgb,var(--selection)_60%,transparent)]'
+                : 'text-ink'
+            }`}
           />
         </div>
         <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pl-2.5">

@@ -5,7 +5,7 @@ import { timeAgo } from '../../lib/format';
 import { EditIcon, TrashIcon } from '../../lib/icons';
 
 const ACTION =
-  'grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink';
+  'grid h-5 w-5 place-items-center rounded text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink';
 
 /** One saved chat: click to open, double-click or ✎ to rename, trash to delete. */
 export function ChatListItem({
@@ -47,7 +47,7 @@ export function ChatListItem({
             if (event.key === 'Enter') finishRename(true);
             if (event.key === 'Escape') finishRename(false);
           }}
-          className="w-full rounded-lg border border-accent bg-surface px-2.5 py-[4px] text-[12px] outline-none ring-2 ring-accent-bg"
+          className="h-[26px] w-full rounded border border-accent bg-surface px-2.5 text-[12px] outline-none ring-2 ring-accent-bg"
         />
       </li>
     );
@@ -74,7 +74,7 @@ export function ChatListItem({
     </>
   );
   const rowClass =
-    'flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-4 pr-2 text-left text-[12px] outline-none';
+    'flex h-[26px] min-w-0 flex-1 items-center gap-2 pl-4 pr-2 text-left text-[12px] outline-none';
 
   return (
     <li

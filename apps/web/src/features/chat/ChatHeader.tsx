@@ -1,27 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { IconButton } from '../../components/IconButton';
-import {
-  AgentTreeIcon,
-  ConversationIcon,
-  CrossIcon,
-  FileTintIcon,
-  GitDiffIcon,
-  NoteIcon,
-  PanelIcon,
-  TerminalIcon,
-} from '../../lib/icons';
+import { ConversationIcon, CrossIcon, FileTintIcon, PanelIcon } from '../../lib/icons';
 import { PAGE_TAB, pageTabId, type PageTab } from '../customize/pageTabs';
-import { PANEL_TAB_LABEL, type CenterTab } from '../panel/panelTabs';
+import { PANEL_TAB_LABEL } from '../panel/panelTabs';
 import { fileTint } from '../panel/files/fileTint';
-import { TabCount } from '../panel/SidePanel';
-
-const TAB_ICON: Record<CenterTab, ReactNode> = {
-  chat: <ConversationIcon size={15} />,
-  tree: <AgentTreeIcon size={15} />,
-  terminal: <TerminalIcon size={15} />,
-  git: <GitDiffIcon size={15} />,
-  notes: <NoteIcon size={15} />,
-};
+import { GitChangeCount, LiveDot, type GitChanges } from './ViewNav';
 
 /** A file tab as the header shows it. */
 export interface FileTab {
@@ -54,17 +37,16 @@ function parentName(path: string): string {
 
 /**
  * The middle section's toolbar: a tab strip with Chat (its title as the tooltip) first, then the
- * agent tree (with a live dot while a run goes), the workspace's terminal, git diff and notes, then the pages opened from the sidebar (Customize and
- * settings), then the files opened from the Files panel. The strip scrolls sideways when the tabs
- * don't fit. While a side is hidden, a
+ * pages opened from the sidebar (Workspace views, Customize and settings), then the files opened
+ * from the Files panel. The agent tree's tab shows a live dot while a run goes, Git diff's the
+ * changed files' count, as their sidebar rows (`ViewNav`) do.
+ * The strip scrolls sideways when the tabs don't fit. While a side is hidden, a
  * button brings it back: the chats sidebar (wide screens) in front of the tabs, the panel at the end.
  */
 export function ChatHeader({
   title,
-  tabs,
-  tab,
-  onTab,
-  liveTabs = [],
+  isChatActive,
+  onSelectChat,
   pages,
   activePage,
   onSelectPage,
@@ -73,37 +55,36 @@ export function ChatHeader({
   activeFile,
   onSelectFile,
   onCloseFile,
-  gitChanges,
   isPanelShown,
   onTogglePanel,
   onShowSidebar,
+  isTreeLive,
+  gitChanges,
 }: {
   title: string;
-  /** the tabs this workspace shows (`visibleCenterTabs`) */
-  tabs: readonly CenterTab[];
-  /** null while a page or file tab shows instead */
-  tab: CenterTab | null;
-  onTab: (tab: CenterTab) => void;
-  /** tabs that show a pulsing live dot (the agent tree while a run goes) */
-  liveTabs?: readonly CenterTab[];
-  /** the pages open as tabs (Customize, settings), in order */
+  /** the chat shows (not a page or a file) */
+  isChatActive: boolean;
+  onSelectChat: () => void;
+  /** the pages open as tabs (Workspace views, Customize, settings), in order */
   pages: readonly PageTabItem[];
-  /** the page tab that shows (null: a fixed tab or a file) */
+  /** the page tab that shows (null: the chat or a file) */
   activePage: PageTab | null;
   onSelectPage: (page: PageTab) => void;
   onClosePage: (page: PageTab) => void;
   /** the open files' tabs, in order */
   files: readonly FileTab[];
-  /** the file tab that shows (null: one of `tabs`, or a page) */
+  /** the file tab that shows (null: the chat or a page) */
   activeFile: string | null;
   onSelectFile: (path: string) => void;
   onCloseFile: (path: string) => void;
-  /** files changed since the last commit, for the Git diff tab's count */
-  gitChanges: { count: number; isTruncated: boolean } | null;
   isPanelShown: boolean;
   onTogglePanel: () => void;
   /** Set while the sidebar is collapsed (wide screens only). */
   onShowSidebar?: () => void;
+  /** a run goes: the agent tree's tab shows a live dot */
+  isTreeLive: boolean;
+  /** files changed since the last commit, for the Git diff tab's count */
+  gitChanges: GitChanges | null;
 }) {
   const activeIndex = activeFile === null ? -1 : files.findIndex((f) => f.path === activeFile);
   // A tab picked off-screen (e.g. a file just opened from the panel) scrolls into the strip.
@@ -146,64 +127,37 @@ export function ChatHeader({
         )}
         <div
           role="tablist"
-          aria-label="Chat, tools and open files"
+          aria-label="Chat, pages and open files"
           // -mb-px: the strip (not each tab) reaches over the header's border, so the active tab's
           // underline covers it; a tab's own negative margin would be clipped by the scrolling.
           className="-mb-px flex min-w-0 flex-1 items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
         >
-          {tabs.map((id) => {
-            const isActive = activeIndex < 0 && activePage === null && tab === id;
-            const isChat = id === 'chat';
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`center-tab-${id}`}
-                aria-selected={isActive}
-                aria-controls="center-body"
-                onClick={() => onTab(id)}
-                title={isChat ? title : PANEL_TAB_LABEL[id]}
-                className={`flex shrink-0 items-center gap-2 border-b-2 px-3 transition-[color,border-color] duration-200 ${
-                  isActive
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-ink-2 hover:border-line-strong hover:text-ink'
-                }`}
-              >
-                <span
-                  aria-hidden
-                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors ${
-                    isActive ? 'bg-accent-soft text-accent-2' : 'text-ink-3'
-                  }`}
-                >
-                  {TAB_ICON[id]}
-                </span>
-                <span className="hidden text-[13.5px] font-medium sm:inline">
-                  {PANEL_TAB_LABEL[id]}
-                </span>
-                {liveTabs.includes(id) && (
-                  <span className="relative flex h-1.5 w-1.5 shrink-0" title="Running">
-                    <span
-                      aria-hidden
-                      className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60 motion-reduce:hidden"
-                    />
-                    <span aria-hidden className="relative h-1.5 w-1.5 rounded-full bg-accent" />
-                    <span className="sr-only">(live)</span>
-                  </span>
-                )}
-                {id === 'git' && gitChanges && gitChanges.count > 0 && (
-                  <TabCount
-                    title={`${gitChanges.count}${gitChanges.isTruncated ? '+' : ''} ${
-                      gitChanges.count === 1 ? 'file' : 'files'
-                    } changed`}
-                  >
-                    {gitChanges.count}
-                    {gitChanges.isTruncated ? '+' : ''}
-                  </TabCount>
-                )}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            role="tab"
+            id="center-tab-chat"
+            aria-selected={isChatActive}
+            aria-controls="center-body"
+            onClick={onSelectChat}
+            title={title}
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 transition-[color,border-color] duration-200 ${
+              isChatActive
+                ? 'border-accent text-ink'
+                : 'border-transparent text-ink-2 hover:border-line-strong hover:text-ink'
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors ${
+                isChatActive ? 'bg-accent-soft text-accent-2' : 'text-ink-3'
+              }`}
+            >
+              <ConversationIcon size={15} />
+            </span>
+            <span className="hidden text-[13.5px] font-medium sm:inline">
+              {PANEL_TAB_LABEL.chat}
+            </span>
+          </button>
           {pages.map(({ page, isDirty }) => {
             const { label, Icon } = PAGE_TAB[page];
             return (
@@ -219,6 +173,8 @@ export function ChatHeader({
               >
                 <Icon size={14} />
                 <span className="truncate text-[13px] font-medium">{label}</span>
+                {page === 'tree' && isTreeLive && <LiveDot />}
+                {page === 'git' && <GitChangeCount changes={gitChanges} />}
               </ClosableTab>
             );
           })}
