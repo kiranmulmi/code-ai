@@ -15,12 +15,13 @@ import { Spinner } from '../../components/Spinner';
 import { FormActions, usePageHeader } from '../../layout/pageHeader';
 import { errorMessage } from '../../lib/api';
 import { APP_NAME } from '../../lib/brand';
-import { GlobeIcon, TerminalIcon } from '../../lib/icons';
+import { GearIcon, GlobeIcon, TerminalIcon } from '../../lib/icons';
 import { fromPath } from '../../lib/routerState';
 import { useToast } from '../../lib/toast';
 import { fetchGlobalSettings, saveGlobalSettings } from './globalApi';
 import { SettingsTabs } from './SettingsTabs';
 import { CONTROL, Row, Section, Segmented } from './SettingsUi';
+import { HeroCard, StatusPill } from '../../components/ui';
 
 type Draft = { searxngUrl: string; logLevel: LogLevel };
 
@@ -127,6 +128,20 @@ export function GeneralSettingsPage() {
     <div className="w-full">
       <SettingsTabs />
 
+      <HeroCard
+        className="mb-5"
+        icon={<GearIcon size={20} />}
+        eyebrow="Every workspace"
+        title="General settings"
+        titleAs="h3"
+        description={`Search via ${hostOf(draft.searxngUrl)} · ${draft.logLevel} logging`}
+        status={
+          <StatusPill tone={isDirty ? 'warning' : 'neutral'} size="sm" pulse={isDirty}>
+            {isDirty ? 'Unsaved changes' : 'All saved'}
+          </StatusPill>
+        }
+      />
+
       <form
         id="general-settings-form"
         noValidate
@@ -213,4 +228,13 @@ export function GeneralSettingsPage() {
       </FormActions>
     </div>
   );
+}
+
+/** The host of a URL for the summary, or the text itself when it isn't a URL. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url.trim() || 'the default instance';
+  }
 }

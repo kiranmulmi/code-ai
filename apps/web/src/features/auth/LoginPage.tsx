@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { INPUT, INPUT_ERROR, INPUT_OK, LABEL } from '../../components/form';
 import { Spinner } from '../../components/Spinner';
+import { IconTile } from '../../components/ui';
 import { ArrowLeftIcon, GoogleIcon, MailIcon } from '../../lib/icons';
 import { useNow } from '../../lib/useNow';
 import { AuthCard } from './AuthCard';
@@ -219,9 +220,9 @@ export function LoginPage({
           </>
         }
       >
-        <div className="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent-2">
-          <MailIcon size={26} />
-        </div>
+        <IconTile size="lg" tone="soft" className="mb-6">
+          <MailIcon size={22} />
+        </IconTile>
         <p className="text-[13px] leading-relaxed text-ink-3">
           No email after a minute? Check your spam folder, or send it again.
         </p>

@@ -36,6 +36,29 @@ function parentName(path: string): string {
 }
 
 /**
+ * A tab's frame, as the kit's underline `TabBar`: an accent underline (and full-strength text)
+ * on the selected tab, a faint line and fill on hover.
+ */
+function tabClass(isActive: boolean): string {
+  return `group relative flex shrink-0 items-center border-b-2 transition-[color,border-color,background-color] duration-150 ${
+    isActive
+      ? 'border-accent text-ink'
+      : 'border-transparent text-ink-2 hover:border-line-strong hover:bg-surface-2 hover:text-ink'
+  }`;
+}
+
+/** A tab's icon on a small tile (as the sidebar rows): soft accent on the selected tab. */
+function tabIconClass(isActive: boolean): string {
+  return `grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors ${
+    isActive ? 'bg-accent-soft text-accent-2' : 'text-ink-3 group-hover:text-ink-2'
+  }`;
+}
+
+/** The tab's own focus ring, inset so the scrolling strip doesn't clip it. */
+const TAB_FOCUS =
+  'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus';
+
+/**
  * The middle section's toolbar: a tab strip with Chat (its title as the tooltip) first, then the
  * pages opened from the sidebar (Workspace views, Customize and settings), then the files opened
  * from the Files panel. The agent tree's tab shows a live dot while a run goes, Git diff's the
@@ -110,7 +133,7 @@ export function ChatHeader({
   return (
     <header
       // At xl the workspace sidebar is always to the left, so this bar is never the top-left corner.
-      className="titlebar flex h-12 shrink-0 items-stretch justify-between gap-3 border-b border-line pl-2 pr-4 sm:pr-6"
+      className="titlebar flex h-14 shrink-0 items-stretch justify-between gap-3 border-b border-line-2 bg-surface pl-2 pr-4 sm:pr-6"
     >
       <div className="flex min-w-0 flex-1 items-stretch gap-1">
         {onShowSidebar && (
@@ -140,21 +163,14 @@ export function ChatHeader({
             aria-controls="center-body"
             onClick={onSelectChat}
             title={title}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 transition-[color,border-color] duration-200 ${
-              isChatActive
-                ? 'border-accent text-ink'
-                : 'border-transparent text-ink-2 hover:border-line-strong hover:text-ink'
-            }`}
+            className={`${tabClass(isChatActive)} ${TAB_FOCUS} gap-2 px-3`}
           >
-            <span
-              aria-hidden
-              className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors ${
-                isChatActive ? 'bg-accent-soft text-accent-2' : 'text-ink-3'
-              }`}
-            >
-              <ConversationIcon size={15} />
+            <span aria-hidden className={tabIconClass(isChatActive)}>
+              <ConversationIcon size={14} />
             </span>
-            <span className="hidden text-[13.5px] font-medium sm:inline">
+            <span
+              className={`hidden text-[13px] sm:inline ${isChatActive ? 'font-semibold' : 'font-medium'}`}
+            >
               {PANEL_TAB_LABEL.chat}
             </span>
           </button>
@@ -171,10 +187,14 @@ export function ChatHeader({
                 onSelect={() => onSelectPage(page)}
                 onClose={() => onClosePage(page)}
               >
-                <Icon size={14} />
-                <span className="truncate text-[13px] font-medium">{label}</span>
+                <span aria-hidden className={tabIconClass(page === activePage)}>
+                  <Icon size={13} />
+                </span>
+                <span className="truncate text-[13px]">{label}</span>
                 {page === 'tree' && isTreeLive && <LiveDot />}
-                {page === 'git' && <GitChangeCount changes={gitChanges} />}
+                {page === 'git' && (
+                  <GitChangeCount changes={gitChanges} isActive={page === activePage} />
+                )}
               </ClosableTab>
             );
           })}
@@ -192,8 +212,10 @@ export function ChatHeader({
                 onSelect={() => onSelectFile(file.path)}
                 onClose={() => onCloseFile(file.path)}
               >
-                <FileTintIcon size={14} className={`shrink-0 ${fileTint(name).icon}`} />
-                <span className="truncate text-[13px] font-medium">{name}</span>
+                <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center">
+                  <FileTintIcon size={14} className={fileTint(name).icon} />
+                </span>
+                <span className="truncate font-mono text-[12.5px]">{name}</span>
                 {folder && (
                   <span className="truncate text-[12px] font-normal text-ink-3">{folder}</span>
                 )}
@@ -254,11 +276,7 @@ function ClosableTab({
       onAuxClick={(event) => {
         if (event.button === 1) onClose();
       }}
-      className={`group flex shrink-0 items-center gap-0.5 border-b-2 pr-1.5 transition-[color,border-color] duration-200 ${
-        isActive
-          ? 'border-accent text-ink'
-          : 'border-transparent text-ink-2 hover:border-line-strong hover:text-ink'
-      }`}
+      className={`${tabClass(isActive)} gap-1 pr-1.5`}
     >
       <button
         type="button"
@@ -268,7 +286,9 @@ function ClosableTab({
         aria-controls={isActive ? 'center-body' : undefined}
         onClick={onSelect}
         title={title}
-        className="flex h-full max-w-[220px] items-center gap-1.5 pl-3"
+        className={`${TAB_FOCUS} flex h-full max-w-[240px] items-center gap-2 rounded-sm pl-3 ${
+          isActive ? 'font-semibold' : 'font-medium'
+        }`}
       >
         {children}
       </button>
@@ -277,7 +297,7 @@ function ClosableTab({
         onClick={onClose}
         aria-label={closeLabel}
         title={isDirty ? 'Close (unsaved changes)' : 'Close'}
-        className={`grid h-5 w-5 shrink-0 place-items-center rounded text-ink-3 transition-opacity hover:bg-surface-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 ${
+        className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-3 outline-none transition-[opacity,background-color,color] duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${
           isActive || isDirty ? 'opacity-100' : 'opacity-0'
         }`}
       >

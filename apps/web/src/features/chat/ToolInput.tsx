@@ -38,7 +38,9 @@ function FileHeader({ path, label }: { path: string; label: ReactNode }) {
 
 /** A flat, softly shaded well for code: no border, no shadow. */
 function Frame({ children }: { children: ReactNode }) {
-  return <div className="overflow-hidden rounded-lg bg-subtle">{children}</div>;
+  return (
+    <div className="overflow-hidden rounded-lg border border-line-2 bg-surface">{children}</div>
+  );
 }
 
 /** write_file: the new file as highlighted code. */
@@ -133,9 +135,7 @@ function RunCommand({ command, notes }: { command: string; notes: string[] }) {
 function Reason({ text }: { text: string }) {
   return (
     <p className="mb-2 flex items-baseline gap-2 text-[12.5px] leading-snug text-ink-2">
-      <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-2">
-        Why
-      </span>
+      <span className="eyebrow shrink-0 !text-[10px] !text-accent-2">Why</span>
       <span className="min-w-0">{text}</span>
     </p>
   );
@@ -188,7 +188,7 @@ function InputBody({ tool, value }: { tool: string; value: unknown }) {
   const text =
     typeof value === 'string' ? value : prettyJson(JSON.stringify(value ?? null) ?? 'null');
   return (
-    <pre className="max-h-[240px] overflow-auto whitespace-pre-wrap rounded-lg bg-subtle px-3 py-2.5 font-mono text-[12px] text-ink [overflow-wrap:anywhere]">
+    <pre className="max-h-[240px] overflow-auto whitespace-pre-wrap rounded-lg border border-line-2 bg-surface px-3 py-2.5 font-mono text-[12px] text-ink [overflow-wrap:anywhere]">
       {text ? <CodeText text={text} /> : '(none)'}
     </pre>
   );

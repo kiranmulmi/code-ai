@@ -26,7 +26,7 @@ export function EarlierPlan({ plan }: { plan: Plan }) {
 
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none flex-col gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none flex-col gap-2 rounded-xl border border-transparent px-2.5 py-2 transition-colors duration-150 hover:border-line-2 hover:bg-surface group-open:border-line-2 group-open:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2">
           <StatusPill
             kind={isComplete ? 'complete' : 'gaps'}

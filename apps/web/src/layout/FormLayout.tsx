@@ -26,7 +26,7 @@ export function FormLayout() {
           infoError={info.error}
         />
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <main className="mx-auto w-full min-w-0 max-w-[960px] px-4 pb-14 pt-6 sm:px-8 sm:pt-8">
+          <main className="mx-auto w-full min-w-0 max-w-[960px] px-4 pb-14 pt-6 sm:px-8 sm:pt-10">
             <Topbar />
             {/* Keyed by path, so each settings page rises in when you move to it. */}
             <div key={pathname} className="animate-rise">

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { StatusPill } from '../../components/ui';
 import type { Attachment, QuestionAnswer, Workspace } from '@app/shared';
 import { PageLoader } from '../../components/PageLoader';
 import { AgentMessage } from './AgentMessage';
@@ -146,15 +147,18 @@ export function ChatView({
       {queued.length > 0 && (
         <ul
           aria-label="Messages waiting for the agent"
-          className="mx-auto flex w-full max-w-[1000px] flex-col items-end gap-1 px-4 pb-1 sm:px-6"
+          className="mx-auto flex w-full max-w-[1000px] flex-col items-end gap-1.5 px-4 pb-1 pt-2 sm:px-6"
         >
           {queued.map((message) => (
             <li
               key={message.key}
               title={message.text}
-              className="flex max-w-[92%] animate-slide-in-right items-center gap-1.5 rounded-xl border border-dashed border-line bg-surface px-3 py-1.5 text-[12.5px] text-ink-2 md:max-w-[80%]"
+              className="flex max-w-[92%] animate-slide-in-right items-center gap-2 rounded-2xl border border-dashed border-line bg-surface py-1.5 pl-1.5 pr-3 text-[12.5px] text-ink-2 md:max-w-[80%]"
             >
-              <span className="shrink-0 text-ink-3">Waiting for the next step:</span>
+              <StatusPill tone="neutral" size="sm" pulse>
+                Queued
+              </StatusPill>
+              <span className="sr-only">Waiting for the next step:</span>
               <span className="min-w-0 truncate">{message.text}</span>
             </li>
           ))}

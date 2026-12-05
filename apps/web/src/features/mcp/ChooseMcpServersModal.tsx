@@ -3,6 +3,7 @@ import type { McpServerEntry } from '@app/shared';
 import { Button } from '../../components/Button';
 import { ERROR } from '../../components/form';
 import { Modal } from '../../components/Modal';
+import { EmptyState, StatusPill, Surface } from '../../components/ui';
 import { Spinner } from '../../components/Spinner';
 import { errorMessage } from '../../lib/api';
 import { ArrowLeftIcon, CrossIcon, PlusIcon, SearchIcon, ServerIcon } from '../../lib/icons';
@@ -152,9 +153,9 @@ export function ChooseMcpServersModal({
       icon={<ServerIcon size={15} />}
       aside={
         count > 0 ? (
-          <span className="rounded-full bg-accent-soft px-1.5 text-[11px] tabular-nums text-accent-2">
-            {count}
-          </span>
+          <StatusPill size="sm" tone="accent">
+            {count} on
+          </StatusPill>
         ) : undefined
       }
       description="Which MCP servers this workspace uses. Servers are shared by every workspace but only run where they're turned on, and their tools load only when a task needs them."
@@ -197,13 +198,17 @@ export function ChooseMcpServersModal({
             <Spinner size={13} /> Loading MCP servers…
           </div>
         ) : servers.length === 0 ? (
-          <div className="mt-3 flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-3.5 py-6 text-center text-[13px] text-ink-3">
-            No MCP servers set up yet. Add one, like GitHub, Jira, a database or a browser; it runs
-            only in the workspaces that turn it on.
-            <Button size="sm" variant="primary" onClick={() => setForm({ kind: 'add' })}>
-              <PlusIcon /> Add your first server
-            </Button>
-          </div>
+          <EmptyState
+            className="mt-3"
+            icon={<ServerIcon size={20} />}
+            title="No MCP servers set up yet"
+            text="Add one, like GitHub, Jira, a database or a browser; it runs only in the workspaces that turn it on."
+            actions={
+              <Button size="sm" variant="primary" onClick={() => setForm({ kind: 'add' })}>
+                <PlusIcon /> Add your first server
+              </Button>
+            }
+          />
         ) : (
           <>
             <label className="group/search relative mt-1 flex items-center">
@@ -244,11 +249,16 @@ export function ChooseMcpServersModal({
               onEdit={(name) => setForm({ kind: 'edit', name })}
               query={query}
             />
-            <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
+            <Surface
+              tone="subtle"
+              padding="sm"
+              accentEdge={isTrusted ? undefined : 'warn'}
+              className="mt-3 text-[12px] leading-relaxed text-ink-3"
+            >
               {isTrusted
                 ? 'Changes to a server itself (its command, URL or keys) apply in every workspace that uses it.'
                 : "This workspace's mcp.json changed outside the app: approve it in the MCP tab before these start."}
-            </p>
+            </Surface>
           </>
         )}
       </div>

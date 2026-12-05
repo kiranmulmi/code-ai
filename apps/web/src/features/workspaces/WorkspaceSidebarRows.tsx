@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { LIMITS, type Workspace, type WorkspaceGroup } from '@app/shared';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { Spinner } from '../../components/Spinner';
+import { Chip } from '../../components/ui';
+import { rowStateClass } from '../chat/sidebarNav';
 import {
   ChevronRightIcon,
   DotsIcon,
@@ -17,7 +19,7 @@ import { WorkspaceAvatar } from './WorkspaceAvatar';
 import type { DropEdge } from './workspaceLayout';
 
 const MENU_BUTTON =
-  'absolute right-1 top-1/2 hidden h-5 w-5 -translate-y-1/2 place-items-center rounded text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink group-focus-within:grid group-hover:grid aria-expanded:grid [@media(hover:none)]:grid';
+  'absolute right-1 top-1/2 hidden h-6 w-6 -translate-y-1/2 place-items-center rounded-md text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink group-focus-within:grid group-hover:grid aria-expanded:grid [@media(hover:none)]:grid';
 
 /** The ⋯ button of a row and the menu it opens. */
 function RowActions({
@@ -68,7 +70,7 @@ export function FolderNameInput({
     onDone(save && name && name !== initial ? name : null);
   };
   return (
-    <div className="flex h-[26px] items-center gap-1.5 pl-2.5 pr-2">
+    <div className="flex h-8 items-center gap-2 pl-2.5 pr-2">
       <FolderIcon size={14} className="shrink-0 text-ft-folder" />
       <input
         autoFocus
@@ -83,7 +85,7 @@ export function FolderNameInput({
           if (event.key === 'Enter') finish(true);
           if (event.key === 'Escape') finish(false);
         }}
-        className="min-w-0 flex-1 rounded-sm border border-accent bg-surface px-1 py-0 font-explorer text-[13px] leading-[18px] text-ink outline-none"
+        className="h-6 min-w-0 flex-1 rounded-md border border-accent bg-surface px-1.5 text-[12.5px] text-ink outline-none ring-2 ring-accent-bg"
       />
     </div>
   );
@@ -144,7 +146,7 @@ export function FolderRow({
         onDoubleClick={onRename}
         aria-expanded={isOpen}
         title={group.name}
-        className={`flex h-[26px] w-full items-center gap-1.5 rounded pl-2.5 pr-2 text-left font-explorer text-[13px] leading-[18px] transition-colors ${
+        className={`flex h-8 w-full items-center gap-2 rounded-lg border-l-[3px] border-l-transparent pl-2 pr-2 text-left text-[12.5px] font-semibold transition-colors ${
           drag.draggable ? 'cursor-grab active:cursor-grabbing' : ''
         } ${
           isDropTarget
@@ -152,9 +154,13 @@ export function FolderRow({
             : 'text-ink hover:bg-surface-2'
         }`}
       >
-        <Icon size={14} className="shrink-0 text-ft-folder" />
+        <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center">
+          <Icon size={14} className="text-ft-folder" />
+        </span>
         <span className="min-w-0 truncate">{group.name}</span>
-        <span className="shrink-0 tabular-nums text-ink-4">({count})</span>
+        <Chip size="sm" variant="muted" srLabel=" workspaces" className="!h-5 !px-1.5 tabular-nums">
+          {count}
+        </Chip>
         <span className="flex-1" />
         {isRunning && <RunningMark className="group-focus-within:hidden group-hover:hidden" />}
         <ChevronRightIcon
@@ -226,15 +232,14 @@ export function WorkspaceRow({
         title={isCollapsed ? `${workspace.name}\n${title}` : title}
         className={
           isCollapsed
-            ? `relative grid h-10 w-10 place-items-center rounded-xl transition-colors ${
-                isCurrent ? 'bg-accent-soft ring-1 ring-accent' : 'hover:bg-surface-2'
+            ? // The rail's selected state: the same accent edge, as a bar on the rail's left side.
+              `relative grid h-11 w-11 place-items-center rounded-xl transition-colors before:absolute before:-left-2 before:top-1/2 before:h-0 before:w-[3px] before:-translate-y-1/2 before:rounded-r-full before:bg-accent before:transition-[height] ${
+                isCurrent ? 'bg-accent-soft before:h-6' : 'hover:bg-surface-2 hover:before:h-2'
               }`
-            : `flex h-[26px] items-center gap-1.5 rounded pr-7 font-explorer text-[13px] leading-[18px] transition-colors ${
-                isIndented ? 'pl-[30px]' : 'pl-2.5'
+            : `${rowStateClass(isCurrent)} h-8 gap-2 pr-7 text-[12.5px] ${
+                isIndented ? 'pl-[30px]' : 'pl-2'
               } ${drag.draggable ? 'cursor-grab active:cursor-grabbing' : ''} ${
-                isCurrent
-                  ? 'bg-accent-soft font-medium text-accent-2'
-                  : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
+                isCurrent ? 'font-semibold' : 'font-medium'
               }`
         }
       >
@@ -253,14 +258,12 @@ export function WorkspaceRow({
         )}
         {!isCollapsed && (
           <>
-            <span className={`min-w-0 flex-1 truncate ${isIndented ? 'font-medium' : ''}`}>
-              {workspace.name}
-            </span>
+            <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
             {isRunning && <RunningMark />}
           </>
         )}
         {isCollapsed && isRunning && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-surface text-accent shadow-sm">
+          <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-surface text-accent shadow-card">
             <Spinner size={10} label="The agent is working here" />
           </span>
         )}
@@ -351,20 +354,20 @@ export function RailFolder({
         aria-expanded={isOpen}
         onClick={() => setIsOpen((value) => !value)}
         onFocus={open}
-        className={`relative grid h-10 w-10 place-items-center rounded-xl transition-colors ${
-          hasCurrent
-            ? 'bg-accent-soft ring-1 ring-accent'
-            : isOpen
-              ? 'bg-surface-2'
-              : 'hover:bg-surface-2'
+        className={`relative grid h-11 w-11 place-items-center rounded-xl transition-colors before:absolute before:-left-2 before:top-1/2 before:h-0 before:w-[3px] before:-translate-y-1/2 before:rounded-r-full before:bg-accent before:transition-[height] ${
+          hasCurrent ? 'bg-accent-soft before:h-6' : isOpen ? 'bg-surface-2' : 'hover:bg-surface-2'
         }`}
       >
         <Icon size={20} className="text-ft-folder" />
-        <span className="absolute -bottom-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full border border-line bg-surface px-1 text-[10px] font-medium tabular-nums leading-none text-ink-2">
+        <Chip
+          size="sm"
+          variant="muted"
+          className="absolute -bottom-1 -right-1 !h-4 !rounded-full !px-1 !text-[10px] tabular-nums"
+        >
           {workspaces.length}
-        </span>
+        </Chip>
         {isRunning && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-surface text-accent shadow-sm">
+          <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-surface text-accent shadow-card">
             <Spinner size={10} label="The agent is working in this folder" />
           </span>
         )}
@@ -378,14 +381,15 @@ export function RailFolder({
             onMouseEnter={open}
             onMouseLeave={closeSoon}
             style={place}
-            className="fixed z-[75] w-max min-w-48 max-w-72 animate-menu-down rounded-xl border border-line bg-surface py-1 shadow-float"
+            className="fixed z-[75] w-max min-w-52 max-w-72 animate-menu-down rounded-2xl border border-line bg-surface p-1.5 shadow-float"
           >
-            <div className="flex items-center gap-1.5 px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-3">
+            <div className="eyebrow flex items-center gap-1.5 px-2 pb-1.5 pt-1">
               <FolderOpenIcon size={12} className="shrink-0 text-ft-folder" />
               <span className="min-w-0 truncate">{group.name}</span>
+              <span className="ml-auto pl-2 tabular-nums text-ink-3">{workspaces.length}</span>
             </div>
             {workspaces.length === 0 ? (
-              <p className="px-3 py-1.5 text-[12px] text-ink-4">No workspaces in this folder.</p>
+              <p className="px-2 py-1.5 text-[12px] text-ink-3">No workspaces in this folder.</p>
             ) : (
               workspaces.map((workspace) => {
                 const isCurrent = workspace.id === currentId;
@@ -397,10 +401,8 @@ export function RailFolder({
                     title={workspace.path}
                     aria-current={isCurrent ? 'page' : undefined}
                     onClick={() => setIsOpen(false)}
-                    className={`mx-1 flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] transition-colors ${
-                      isCurrent
-                        ? 'bg-accent-soft font-medium text-accent-2'
-                        : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
+                    className={`${rowStateClass(isCurrent)} h-8 gap-2 pl-1.5 pr-2 text-[12.5px] ${
+                      isCurrent ? 'font-semibold' : 'font-medium'
                     }`}
                   >
                     <WorkspaceAvatar id={workspace.id} name={workspace.name} size="xs" />

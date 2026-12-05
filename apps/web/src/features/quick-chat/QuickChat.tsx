@@ -10,7 +10,9 @@ import {
 import { createPortal } from 'react-dom';
 import type { QuickChatEvent, QuickChatMessage } from '@app/shared';
 import { errorMessage, requestStream } from '../../lib/api';
+import { StatusPill, Surface } from '../../components/ui';
 import {
+  AlertCircleIcon,
   ChatIcon,
   CollapseIcon,
   ComposeIcon,
@@ -224,19 +226,25 @@ function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
         className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(120%_100%_at_0%_0%,var(--glow-1),transparent_70%)]"
       />
 
-      <header className="relative flex items-center gap-2.5 px-4 pb-2.5 pt-3.5">
+      <header className="relative flex items-center gap-2.5 border-b border-line-2 px-4 pb-3 pt-3.5">
         <AssistantMark size={30} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[14.5px] font-semibold leading-tight tracking-tight text-ink">
+          <h2 className="text-[14.5px] font-bold leading-tight tracking-tight text-ink">
             Quick chat
           </h2>
           <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-3">
             <span
+              aria-hidden
               className={`h-1.5 w-1.5 shrink-0 rounded-full ${model ? 'bg-success' : 'bg-ink-4'}`}
             />
-            <span className="truncate">{model?.name ?? 'No model set up'}</span>
+            <span className="truncate font-mono">{model?.name ?? 'No model set up'}</span>
           </p>
         </div>
+        {isRunning && (
+          <StatusPill tone="accent" size="sm" pulse>
+            Working
+          </StatusPill>
+        )}
         <div className="flex items-center gap-0.5">
           {!isEmpty && (
             <HeaderButton onClick={newChat} label="New chat (clears this one)">
@@ -276,12 +284,15 @@ function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
               )}
               {live && <AssistantTurn content={live.content} steps={live.steps} isStreaming />}
               {error && (
-                <p
+                <Surface
                   role="alert"
-                  className="ml-[34px] animate-rise rounded-xl border border-danger-line bg-danger-bg px-3 py-2 text-[12.5px] leading-snug text-danger"
+                  tone="flat"
+                  accentEdge="danger"
+                  className="ml-[38px] flex animate-rise gap-2 rounded-xl bg-danger-bg px-3 py-2 text-[12.5px] leading-snug text-ink-2"
                 >
-                  {error}
-                </p>
+                  <AlertCircleIcon size={14} className="mt-px shrink-0 text-danger" />
+                  <span className="min-w-0">{error}</span>
+                </Surface>
               )}
             </div>
           )}
@@ -290,7 +301,7 @@ function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
 
       <form onSubmit={onSubmit} className="relative px-3 pb-3 pt-2">
         <div
-          className={`mx-auto rounded-2xl border border-line bg-subtle transition-[border-color,box-shadow] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,transparent)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_12%,transparent)] ${
+          className={`mx-auto rounded-2xl border border-line bg-surface shadow-card transition-[border-color,box-shadow] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,transparent)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_12%,transparent)] ${
             isWide ? 'max-w-[640px]' : ''
           }`}
         >
@@ -316,7 +327,7 @@ function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
                   onClick={() => running.current?.abort()}
                   aria-label="Stop"
                   title="Stop"
-                  className="grid h-8 w-8 place-items-center rounded-full bg-ink text-surface transition-transform hover:scale-105"
+                  className="grid h-8 w-8 place-items-center rounded-xl bg-ink text-surface transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                 >
                   <StopIcon size={12} />
                 </button>
@@ -326,7 +337,7 @@ function QuickChatPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
                   disabled={!draft.trim() || !model}
                   aria-label="Send"
                   title="Send"
-                  className="grid h-8 w-8 place-items-center rounded-full bg-accent text-on-accent shadow-accent transition-[background-color,transform,opacity] hover:scale-105 hover:bg-accent-hover disabled:scale-100 disabled:opacity-35 disabled:shadow-none"
+                  className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent shadow-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-[background-color,transform,opacity] hover:scale-105 hover:bg-accent-hover disabled:scale-100 disabled:opacity-35 disabled:shadow-none"
                 >
                   <SendIcon size={13} />
                 </button>
@@ -356,7 +367,7 @@ function HeaderButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-8 w-8 place-items-center rounded-full text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink ${className}`}
+      className={`grid h-8 w-8 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
     >
       {children}
     </button>

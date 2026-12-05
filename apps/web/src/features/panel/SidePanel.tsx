@@ -21,8 +21,9 @@ export function TabCount({ title, children }: { title: string; children: ReactNo
   return (
     <span
       title={title}
-      className="grid h-4 min-w-4 place-items-center rounded-full bg-success-bg px-1 text-[10.5px] font-bold tabular-nums text-success"
+      className="inline-flex h-[18px] min-w-[18px] items-center justify-center gap-1 rounded-md border border-success-line bg-success-bg px-1 text-[10.5px] font-bold tabular-nums text-success"
     >
+      <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
       {children}
     </span>
   );
@@ -87,7 +88,7 @@ export function SidePanel({
         } ${isCollapsed ? 'lg:invisible lg:opacity-0' : ''}`}
       >
         <PanelResizer width={width.width} onResize={width.setWidth} onReset={width.reset} />
-        <div className="titlebar flex h-12 shrink-0 items-stretch gap-2 border-b border-line bg-subtle pl-2 pr-2 lg:min-w-[var(--panel-w)]">
+        <div className="titlebar flex h-14 shrink-0 items-stretch gap-1.5 border-b border-line-2 bg-surface pl-2 pr-2 lg:min-w-[var(--panel-w)]">
           <IconButton
             onClick={onHide}
             aria-controls="side-panel"
@@ -101,7 +102,7 @@ export function SidePanel({
           <div
             role="tablist"
             aria-label="Panel"
-            className="panel-tabs flex min-w-0 flex-1 items-stretch"
+            className="panel-tabs flex min-w-0 flex-1 items-stretch gap-0.5"
           >
             {PANEL_TABS.map((id) => (
               <PanelTabButton
@@ -148,7 +149,7 @@ export function SidePanel({
           {tab === 'tasks' && <TasksPanel workspaceId={workspaceId} running={running} />}
         </div>
         {footer && (
-          <footer className="flex h-8 shrink-0 items-center justify-end gap-1 border-t border-line-2 bg-subtle px-2 lg:min-w-[var(--panel-w)]">
+          <footer className="flex h-9 shrink-0 items-center justify-end gap-1 border-t border-line-2 bg-subtle px-2 lg:min-w-[var(--panel-w)]">
             {footer}
           </footer>
         )}

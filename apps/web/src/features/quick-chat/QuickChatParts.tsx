@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { CopyButton } from '../../components/CopyButton';
 import { Markdown } from '../../components/Markdown';
 import { Spinner } from '../../components/Spinner';
+import { IconTile, SectionLabel } from '../../components/ui';
 import {
   AlertCircleIcon,
   BulbIcon,
   CheckIcon,
   GlobeIcon,
+  LogoIcon,
   SearchIcon,
-  SparkIcon,
   WandIcon,
 } from '../../lib/icons';
 
@@ -24,16 +25,13 @@ export interface ToolStep {
 export type Turn =
   { role: 'user'; content: string } | { role: 'assistant'; content: string; steps: ToolStep[] };
 
-/** The small round mark that stands for the assistant. */
+/** The lead agent's face: the app's accent logo tile, as on the Agents page. */
 export function AssistantMark({ size = 26 }: { size?: number }) {
+  const tile = size <= 28 ? 'sm' : size <= 36 ? 'md' : 'lg';
   return (
-    <span
-      aria-hidden
-      style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-on-accent shadow-accent"
-    >
-      <SparkIcon size={Math.round(size * 0.52)} />
-    </span>
+    <IconTile size={tile} tone="solid">
+      <LogoIcon size={tile === 'sm' ? 14 : tile === 'md' ? 17 : 22} />
+    </IconTile>
   );
 }
 
@@ -185,7 +183,10 @@ export function EmptyState({
       <div className="flex flex-col items-start gap-3">
         <AssistantMark size={40} />
         <div>
-          <h2 className="text-[19px] font-semibold tracking-tight text-ink">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent-2">
+            Quick chat
+          </p>
+          <h2 className="mt-0.5 text-[20px] font-extrabold tracking-[-0.02em] text-ink">
             What do you want to know?
           </h2>
           <p className="mt-1 text-[13px] leading-snug text-ink-3">
@@ -197,23 +198,28 @@ export function EmptyState({
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {SUGGESTIONS.map((item, index) => (
-          <button
-            key={item.title}
-            type="button"
-            onClick={() => onPick(item.prompt)}
-            style={{ animationDelay: `${index * 40}ms` }}
-            className="group flex animate-rise flex-col gap-2 rounded-xl border border-line bg-subtle p-3 text-left transition-[border-color,background-color,transform] hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-2"
-          >
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent-soft text-accent">
-              {item.icon}
-            </span>
-            <span className="text-[12.5px] font-medium leading-snug text-ink-2 group-hover:text-ink">
-              {item.title}
-            </span>
-          </button>
-        ))}
+      <div>
+        <SectionLabel as="h3" className="mb-2">
+          Try asking
+        </SectionLabel>
+        <div className="grid grid-cols-2 gap-2">
+          {SUGGESTIONS.map((item, index) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => onPick(item.prompt)}
+              style={{ animationDelay: `${index * 40}ms` }}
+              className="group flex animate-rise flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-left transition-[border-color,background-color,transform,box-shadow] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <IconTile size="sm" tone="soft">
+                {item.icon}
+              </IconTile>
+              <span className="text-[12.5px] font-medium leading-snug text-ink-2 group-hover:text-ink">
+                {item.title}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

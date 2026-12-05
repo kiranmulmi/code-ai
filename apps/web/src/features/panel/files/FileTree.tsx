@@ -32,6 +32,14 @@ const FADED_ROW = 'opacity-50';
 const isFaded = (entry: FolderEntry) => entry.isIgnored === true || entry.isGenerated === true;
 
 /** The ⋯ button at a row's right end: shown on hover, on focus, and while its menu is open. */
+/**
+ * Every tree row: one hover tint, and a 3px accent edge on the left for the row under the
+ * pointer, the focused row, and the row whose menu is open (`ROW_ACTIVE`).
+ */
+const ROW =
+  'relative flex w-full items-center gap-1.5 py-[2px] pr-7 text-left font-explorer text-[13px] leading-[18px] transition-colors duration-150 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-r-full before:bg-transparent before:transition-colors hover:bg-accent-bg hover:before:bg-accent-soft focus-visible:bg-accent-bg focus-visible:outline-none focus-visible:before:bg-accent';
+const ROW_ACTIVE = 'bg-accent-bg before:!bg-accent';
+
 const MENU_BUTTON =
   'absolute right-1.5 top-[2px] grid h-[18px] w-[18px] place-items-center rounded-md text-ink-3 transition-colors hover:bg-surface hover:text-ink';
 
@@ -229,13 +237,13 @@ export function FileTree({
               aria-expanded={isOpen}
               title={entry.isGenerated ? `${row.path} (generated)` : row.path}
               style={{ paddingLeft: 10 + depth * INDENT_PX }}
-              className={`flex w-full items-center gap-1.5 py-[2px] pr-7 text-left font-explorer text-[13px] leading-[18px] text-ink transition-colors hover:bg-surface-2 ${
+              className={`${ROW} text-ink ${menuFor === row.path ? ROW_ACTIVE : ''} ${
                 isFaded(entry) ? FADED_ROW : ''
               }`}
             >
               <ChevronRightIcon
                 size={11}
-                className={`shrink-0 text-ink-3 transition-transform ${isOpen ? 'rotate-90' : ''}`}
+                className={`shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-90 text-ink-2' : 'text-ink-3'}`}
               />
               {folderIcon}
               <span className="min-w-0 truncate">{row.name}</span>
@@ -288,9 +296,9 @@ export function FileTree({
               disabled={opening !== null}
               title={file.path}
               style={{ paddingLeft }}
-              className={`flex w-full items-center gap-1.5 py-[2px] pr-7 text-left font-explorer text-[13px] leading-[18px] transition-colors hover:bg-accent-soft hover:text-accent-2 disabled:cursor-wait ${
-                tint.isMuted ? 'text-ink-3' : 'text-ink-2'
-              } ${isFaded(file) ? FADED_ROW : ''}`}
+              className={`${ROW} hover:text-ink disabled:cursor-wait ${
+                opening === file.path || menuFor === file.path ? `${ROW_ACTIVE} text-ink` : ''
+              } ${tint.isMuted ? 'text-ink-3' : 'text-ink-2'} ${isFaded(file) ? FADED_ROW : ''}`}
             >
               {opening === file.path ? <Spinner size={13} /> : fileIcon}
               <span className="min-w-0 truncate">{file.name}</span>

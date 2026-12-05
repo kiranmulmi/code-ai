@@ -14,6 +14,7 @@ import { ERROR, INPUT, INPUT_ERROR, INPUT_OK } from '../../components/form';
 import { Modal } from '../../components/Modal';
 import { PageLoader } from '../../components/PageLoader';
 import { Spinner } from '../../components/Spinner';
+import { SectionLabel, Surface } from '../../components/ui';
 import { ApiError, errorMessage, isNotFound } from '../../lib/api';
 import {
   CheckIcon,
@@ -491,11 +492,10 @@ export function PluginDialog({
             <aside className="flex flex-col gap-6 border-b border-line bg-subtle p-5 lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
               {heading}
               <section>
-                <h3 className="eyebrow">Identity</h3>
-                <label
-                  htmlFor="plugin-name"
-                  className="mt-3 block text-[13px] font-semibold text-ink"
-                >
+                <SectionLabel as="h3" icon={<WrenchIcon size={12} />}>
+                  Identity
+                </SectionLabel>
+                <label htmlFor="plugin-name" className="block text-[13px] font-semibold text-ink">
                   Name
                 </label>
                 <input
@@ -548,7 +548,9 @@ export function PluginDialog({
               </section>
 
               <section>
-                <h3 className="eyebrow">Secrets &amp; settings</h3>
+                <SectionLabel as="h3" icon={<ShieldIcon size={12} />}>
+                  Secrets &amp; settings
+                </SectionLabel>
                 <div className="mt-3">
                   <EnvEditor
                     value={draft.env}
@@ -567,9 +569,13 @@ export function PluginDialog({
                 </p>
               </section>
 
-              <section
+              <Surface
+                as="section"
                 id="plugin-code-hint"
-                className="mt-auto rounded-xl border border-line border-l-4 border-l-accent bg-surface p-3.5"
+                tone="flat"
+                padding="md"
+                accentEdge="accent"
+                className="mt-auto !rounded-xl"
               >
                 <h3 className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
                   <ShieldIcon size={13} className="text-accent-2" /> How it runs
@@ -580,7 +586,7 @@ export function PluginDialog({
                   <li>Every call asks for approval unless you allow it in the MCP tab.</li>
                   <li className="font-semibold text-ink">Read the code before you turn it on.</li>
                 </ul>
-              </section>
+              </Surface>
             </aside>
 
             {/* ---------- Main: AI prompt, code, test console ---------- */}

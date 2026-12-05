@@ -1,3 +1,4 @@
+import { Surface } from '../../components/ui';
 import { AlertCircleIcon } from '../../lib/icons';
 import type { AuthFix, AuthProblem } from './authErrors';
 import { TEXT_LINK } from './authStyles';
@@ -20,12 +21,15 @@ export function ProblemBox({
 }) {
   const { fix } = problem;
   return (
-    <div
+    <Surface
       role="alert"
-      className="mt-5 flex gap-2.5 border-l-[3px] border-danger-line py-0.5 pl-3 text-[13.5px] leading-relaxed text-ink-2"
+      tone="flat"
+      padding="sm"
+      accentEdge="danger"
+      className="mt-5 flex gap-2.5 rounded-xl bg-danger-bg text-[13.5px] leading-relaxed text-ink-2"
     >
       <AlertCircleIcon size={16} className="mt-0.5 shrink-0 text-danger" />
-      <p>
+      <p className="min-w-0">
         {problem.message}
         {fix && onFix && (
           <>
@@ -41,6 +45,6 @@ export function ProblemBox({
           </>
         )}
       </p>
-    </div>
+    </Surface>
   );
 }

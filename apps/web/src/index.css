@@ -926,10 +926,6 @@
 }
 
 /* The live work bar (features/chat/ActivityCard): tinted while the agent works. */
-.work-live > button {
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-}
-
 /* Narration inside the timeline: tighter paragraphs than the answer. */
 .narration .markdown > * + * {
   margin-top: 0.35em;

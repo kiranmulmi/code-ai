@@ -1,7 +1,9 @@
-// Building blocks for the Agent settings page: a section list with live summaries, stacked
-// fields, choice cards, number fields with quick picks, a stepper and an on/off card.
+// Building blocks for the Agent settings page, in the shared kit's look (docs/design-system.md):
+// a section nav with an accent edge and live summaries, Fieldset-style rows, choice cards with
+// an accent edge, number fields with quick picks, a stepper and an on/off row.
 import type { ReactNode } from 'react';
 import { Switch } from '../../components/Switch';
+import { IconTile, StatusPill } from '../../components/ui';
 import { INPUT_ERROR, INPUT_OK } from '../../components/form';
 import { CONTROL } from './SettingsUi';
 
@@ -16,8 +18,9 @@ export type NavSection<Id extends string> = {
 };
 
 /**
- * The page's sections as a list on the left (a scrolling row on small screens), each with
+ * The page's sections as a list on the left (a scrolling tab row on small screens), each with
  * what it's set to now, a dot when it has unsaved changes and a mark when it has a problem.
+ * The open one gets an accent edge (left on wide screens, underline on phones).
  */
 export function SectionNav<Id extends string>({
   sections,
@@ -31,8 +34,9 @@ export function SectionNav<Id extends string>({
   return (
     <nav
       aria-label="Agent settings sections"
-      className="-mx-1 flex shrink-0 gap-1 overflow-x-auto border-b border-line px-1 pb-2 md:sticky md:top-0 md:mx-0 md:w-56 md:flex-col md:gap-0.5 md:self-start md:overflow-visible md:border-b-0 md:border-r md:px-0 md:pb-0 md:pr-3"
+      className="-mx-1 flex shrink-0 gap-1 overflow-x-auto border-b border-line px-1 md:sticky md:top-0 md:mx-0 md:w-60 md:flex-col md:gap-0.5 md:self-start md:overflow-visible md:border-b-0 md:px-0"
     >
+      <p className="eyebrow hidden px-3 pb-1.5 md:block">Sections</p>
       {sections.map((section) => {
         const isActive = section.id === active;
         return (
@@ -41,34 +45,45 @@ export function SectionNav<Id extends string>({
             type="button"
             aria-current={isActive ? 'page' : undefined}
             onClick={() => onSelect(section.id)}
-            className={`group flex shrink-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors md:w-full ${
-              isActive ? 'bg-accent-soft' : 'hover:bg-subtle'
+            className={`group relative -mb-px flex shrink-0 items-center gap-2.5 border-b-2 px-3 py-2 text-left transition-colors duration-150 md:mb-0 md:w-full md:rounded-r-lg md:border-b-0 md:border-l-2 ${
+              isActive
+                ? 'border-accent md:bg-accent-soft'
+                : 'border-transparent hover:border-line-strong md:hover:bg-subtle'
             }`}
           >
             <span
-              className={`grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors ${
+              aria-hidden
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors duration-150 ${
                 isActive
                   ? 'bg-accent text-on-accent'
-                  : 'bg-surface-2 text-ink-2 group-hover:text-ink'
+                  : 'bg-surface-2 text-ink-3 group-hover:text-ink'
               }`}
             >
               {section.icon}
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
-                <span className="whitespace-nowrap text-[13px] font-semibold text-ink">
+                <span
+                  className={`whitespace-nowrap text-[13px] ${
+                    isActive
+                      ? 'font-bold text-ink'
+                      : 'font-semibold text-ink-2 group-hover:text-ink'
+                  }`}
+                >
                   {section.label}
                 </span>
                 {section.hasError ? (
                   <span
-                    className="grid h-3.5 w-3.5 place-items-center rounded-full bg-danger-line text-[9px] font-bold text-white"
+                    className="grid h-4 w-4 place-items-center rounded-full bg-danger-line text-[10px] font-bold text-white"
                     title="Has a problem to fix"
                   >
-                    !
+                    !<span className="sr-only"> (has a problem to fix)</span>
                   </span>
                 ) : (
                   section.isChanged && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Unsaved changes" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Unsaved changes">
+                      <span className="sr-only">(unsaved changes)</span>
+                    </span>
                   )
                 )}
               </span>
@@ -83,12 +98,29 @@ export function SectionNav<Id extends string>({
   );
 }
 
-/** The open section's title and what it's for. */
-export function SectionHeading({ title, description }: { title: string; description: string }) {
+/** The open section's title and what it's for, with an accent icon tile. */
+export function SectionHeading({
+  title,
+  description,
+  icon,
+}: {
+  title: string;
+  description: string;
+  icon?: ReactNode;
+}) {
   return (
-    <header className="mb-3">
-      <h2 className="text-[15px] font-bold leading-tight text-ink">{title}</h2>
-      <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">{description}</p>
+    <header className="mb-4 flex items-start gap-3">
+      {icon && (
+        <IconTile size="md" tone="soft">
+          {icon}
+        </IconTile>
+      )}
+      <div className="min-w-0">
+        <h2 className="text-[16px] font-extrabold leading-tight tracking-tight text-ink">
+          {title}
+        </h2>
+        <p className="mt-0.5 max-w-[62ch] text-[12.5px] leading-snug text-ink-3">{description}</p>
+      </div>
     </header>
   );
 }
@@ -123,7 +155,7 @@ export function Field({
 }) {
   const labelClass = 'text-[13px] font-semibold text-ink';
   return (
-    <div className="grid gap-x-6 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)] lg:items-start">
+    <div className="grid gap-x-6 gap-y-2 px-5 py-3.5 lg:grid-cols-[minmax(0,200px)_minmax(0,1fr)] lg:items-start">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {htmlFor ? (
@@ -134,7 +166,7 @@ export function Field({
             <span className={labelClass}>{label}</span>
           )}
           {isChanged && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[10.5px] font-semibold text-accent-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-px text-[10.5px] font-semibold text-accent-2">
               Edited
               {onRevert && (
                 <button
@@ -219,17 +251,17 @@ export function ChoiceList<T extends string>({
             role="radio"
             aria-checked={isOn}
             onClick={() => onChange(option.value)}
-            className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+            className={`flex items-start gap-3 rounded-xl border border-l-4 px-3.5 py-3 text-left transition-[background-color,border-color,box-shadow] duration-150 ${
               isOn
-                ? 'border-accent bg-accent-soft ring-1 ring-accent'
-                : 'border-line bg-surface hover:border-line-strong hover:bg-subtle'
+                ? 'border-accent border-l-accent bg-accent-soft shadow-card'
+                : 'border-line border-l-line bg-surface hover:border-line-strong hover:bg-subtle'
             }`}
           >
             {option.icon && (
               <span
                 aria-hidden
-                className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${
-                  isOn ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink-2'
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors duration-150 ${
+                  isOn ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink-3'
                 }`}
               >
                 {option.icon}
@@ -401,7 +433,7 @@ export function Stepper({
   );
 }
 
-/** A feature's on/off switch as a card, with what turning it on means. */
+/** A feature's on/off switch as a row (or a card of its own), with what turning it on means. */
 export function ToggleCard({
   title,
   description,
@@ -423,30 +455,30 @@ export function ToggleCard({
 }) {
   return (
     <div
-      className={`flex items-center gap-4 px-4 py-3 transition-colors ${
+      className={`flex items-start gap-4 px-5 py-3.5 transition-colors duration-150 ${
         isFlat
-          ? isOn
-            ? 'bg-accent-soft/60'
-            : ''
-          : `rounded-xl border ${isOn ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`
+          ? ''
+          : `rounded-xl border border-l-4 ${isOn ? 'border-accent border-l-accent bg-accent-soft' : 'border-line border-l-line bg-surface'}`
       }`}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-semibold text-ink">{title}</span>
-          <span
-            className={`rounded-full px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${
-              isOn ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink-3'
-            }`}
-          >
+          <StatusPill tone={isOn ? 'success' : 'neutral'} size="sm">
             {isOn ? 'On' : 'Off'}
-          </span>
-          {isChanged && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Edited" />}
+          </StatusPill>
+          {isChanged && (
+            <span className="rounded-full bg-accent-soft px-2 py-px text-[10.5px] font-semibold text-accent-2">
+              Edited
+            </span>
+          )}
         </div>
-        <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{description}</p>
-        {note && <p className="mt-1 text-[11.5px] leading-snug text-ink-4">{note}</p>}
+        <p className="mt-0.5 max-w-[62ch] text-[12px] leading-snug text-ink-3">{description}</p>
+        {note && <p className="mt-1.5 max-w-[62ch] text-[11.5px] leading-snug text-warn">{note}</p>}
       </div>
-      <Switch isOn={isOn} onChange={onChange} label={title} />
+      <div className="shrink-0 pt-0.5">
+        <Switch isOn={isOn} onChange={onChange} label={title} />
+      </div>
     </div>
   );
 }
@@ -473,12 +505,13 @@ export function DependentGroup({
       {header && <div className="border-b border-line">{header}</div>}
       <fieldset disabled={!isEnabled} className="min-w-0">
         {!isEnabled && (
-          <p className="border-b border-line bg-subtle px-4 py-2 text-[12px] text-ink-3">
+          <p className="flex items-center gap-2 border-b border-line-2 bg-subtle px-5 py-2 text-[12px] text-ink-3">
+            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-4" />
             {offNote}
           </p>
         )}
         <div
-          className={`flex flex-col divide-y divide-line-2 transition-opacity ${
+          className={`flex flex-col divide-y divide-line-2 transition-opacity duration-200 ${
             isEnabled ? '' : 'pointer-events-none select-none opacity-50'
           }`}
         >

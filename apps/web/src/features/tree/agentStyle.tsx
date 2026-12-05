@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { Badge, type BadgeTone } from '../../components/Badge';
+import {
+  EntityAvatar,
+  IconTile,
+  StatusPill as KitStatusPill,
+  displayName,
+  entityColor,
+  type EntityAvatarSize,
+  type StatusTone,
+} from '../../components/ui';
 import {
   BoltIcon,
   CheckIcon,
@@ -7,9 +15,9 @@ import {
   DashIcon,
   EyeIcon,
   GlobeIcon,
+  LogoIcon,
   MonitorIcon,
   ServerIcon,
-  SparkIcon,
   WrenchIcon,
 } from '../../lib/icons';
 import type { AgentStatus } from './agentTree';
@@ -34,7 +42,7 @@ type IconKind = 'main' | 'backend' | 'frontend' | 'general' | 'researcher' | 're
 function iconFor(kind: IconKind, size: number): ReactNode {
   switch (kind) {
     case 'main':
-      return <SparkIcon size={size} />;
+      return <LogoIcon size={size} />;
     case 'backend':
       return <ServerIcon size={size} />;
     case 'frontend':
@@ -50,73 +58,70 @@ function iconFor(kind: IconKind, size: number): ReactNode {
   }
 }
 
-/** Mid-tone colours that keep their contrast on both the light and the dark surface. */
-const KNOWN: Record<string, { label: string; color: string; kind: IconKind }> = {
-  main: { label: 'Main agent', color: 'var(--accent)', kind: 'main' },
-  backend: { label: 'Backend', color: '#7c5cdb', kind: 'backend' },
-  frontend: { label: 'Frontend', color: '#2f8fd8', kind: 'frontend' },
-  general: { label: 'General', color: '#d08a0e', kind: 'general' },
-  researcher: { label: 'Researcher', color: '#1f9d6a', kind: 'researcher' },
-  reviewer: { label: 'Reviewer', color: '#d6456e', kind: 'reviewer' },
+/** The icon a known specialist kind uses (e.g. in the timeline lanes). */
+const KNOWN: Record<string, { kind: IconKind }> = {
+  main: { kind: 'main' },
+  backend: { kind: 'backend' },
+  frontend: { kind: 'frontend' },
+  general: { kind: 'general' },
+  researcher: { kind: 'researcher' },
+  reviewer: { kind: 'reviewer' },
 };
 
-/** For specialists without their own colour: picked by a hash of the name, so it never changes. */
-const PALETTE = ['#c2618f', '#3a8f9e', '#8a6fd1', '#c7702e', '#5a8f2e', '#4f6fd0'];
-
-function hashOf(text: string): number {
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  return hash;
-}
-
-function titleCase(name: string): string {
-  return name
-    .split(/[\s_-]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-/** How a specialist looks: its label, colour, faint background and icon. */
+/**
+ * How a specialist looks: the main agent wears the accent (like the lead card on the Agents
+ * page); every sub-agent gets the same name-based colour and display name it has there.
+ */
 export function specialistStyle(specialist: string, iconSize = 15): SpecialistStyle {
-  const key = specialist.trim().toLowerCase();
-  const known = KNOWN[key];
-  if (known) {
+  const slug = specialist.trim();
+  if (slug.toLowerCase() === 'main') {
     return {
-      label: known.label,
-      color: known.color,
-      soft: softOf(known.color),
-      icon: iconFor(known.kind, iconSize),
+      label: 'Main agent',
+      color: 'var(--accent)',
+      soft: softOf('var(--accent)'),
+      icon: <LogoIcon size={iconSize} />,
     };
   }
-  const color = PALETTE[hashOf(key) % PALETTE.length] ?? '#4f6fd0';
+  const known = KNOWN[slug.toLowerCase()];
+  const color = entityColor(slug || 'agent');
   return {
-    label: titleCase(specialist) || 'Agent',
+    label: displayName(slug, 'Agent'),
     color,
     soft: softOf(color),
-    icon: iconFor('other', iconSize),
+    icon: iconFor(known?.kind ?? 'other', iconSize),
   };
 }
 
-export interface StatusMeta {
-  label: string;
-  tone: BadgeTone;
-  /** a CSS colour for the status dot */
-  dot: string;
-  /** still working (or waiting on the user) */
-  isActive: boolean;
+const isMain = (specialist: string) => specialist.trim().toLowerCase() === 'main';
+
+function avatarSize(size: number): EntityAvatarSize {
+  if (size < 30) return 'xs';
+  if (size < 40) return 'sm';
+  if (size < 50) return 'md';
+  return 'lg';
 }
 
-export const STATUS_META: Record<AgentStatus, StatusMeta> = {
-  queued: { label: 'Queued', tone: 'grey', dot: 'var(--ink-3)', isActive: false },
-  running: { label: 'Running', tone: 'blue', dot: 'var(--accent)', isActive: true },
-  waiting: { label: 'Needs approval', tone: 'yellow', dot: 'var(--warn-line)', isActive: true },
-  done: { label: 'Done', tone: 'green', dot: 'var(--success-line)', isActive: false },
-  failed: { label: 'Failed', tone: 'red', dot: 'var(--danger-line)', isActive: false },
-  stopped: { label: 'Stopped', tone: 'grey', dot: 'var(--ink-4)', isActive: false },
-};
+function tileSize(size: number): 'sm' | 'md' | 'lg' {
+  if (size < 32) return 'sm';
+  if (size < 44) return 'md';
+  return 'lg';
+}
 
-/** A rounded tile in the specialist's colour with its icon; a soft ring pulses while it works. */
+/** A soft ring that breathes around a face while the agent works. */
+function ActiveRing({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-1.5 rounded-[18px] motion-safe:animate-pulse"
+      style={{ boxShadow: `0 0 0 2px color-mix(in srgb, ${color} 45%, transparent)` }}
+    />
+  );
+}
+
+/**
+ * An agent's face, the same as on the Agents page: the main agent is the solid accent tile
+ * with the logo; a sub-agent is its specialist's monogram avatar in its own colour.
+ */
 export function AgentAvatar({
   specialist,
   size = 36,
@@ -126,67 +131,44 @@ export function AgentAvatar({
   size?: number;
   isActive?: boolean;
 }) {
-  const style = specialistStyle(specialist, Math.round(size * 0.46));
+  const main = isMain(specialist);
+  const color = main ? 'var(--accent)' : entityColor(specialist.trim() || 'agent');
   return (
-    <span
-      className="relative grid shrink-0 place-items-center rounded-xl"
-      style={{
-        width: size,
-        height: size,
-        background: style.soft,
-        color: style.color,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${style.color} 28%, transparent)`,
-      }}
-      aria-hidden="true"
-    >
-      {isActive && (
-        <span
-          className="pointer-events-none absolute -inset-1 rounded-[calc(var(--radius-control)+4px)] motion-safe:animate-pulse"
-          style={{ boxShadow: `0 0 0 2px color-mix(in srgb, ${style.color} 45%, transparent)` }}
-        />
+    <span className="relative inline-grid shrink-0" aria-hidden="true">
+      {isActive && <ActiveRing color={color} />}
+      {main ? (
+        <IconTile size={tileSize(size)} tone="solid">
+          <LogoIcon size={Math.round(size * 0.5)} />
+        </IconTile>
+      ) : (
+        <EntityAvatar name={specialist.trim() || 'agent'} size={avatarSize(size)} />
       )}
-      {style.icon}
     </span>
   );
 }
 
-/**
- * A sub-agent's "bot" tile: its icon in white on a solid tile of its colour, with a soft glow
- * and a pulsing ring while it works. Meant for the identity header of its card.
- */
-export function AgentBotTile({
-  specialist,
-  size = 40,
-  isActive = false,
-}: {
-  specialist: string;
-  size?: number;
-  isActive?: boolean;
-}) {
-  const style = specialistStyle(specialist, Math.round(size * 0.48));
-  return (
-    <span
-      className="relative grid shrink-0 place-items-center rounded-xl text-white"
-      style={{
-        width: size,
-        height: size,
-        background: `linear-gradient(145deg, ${style.color}, color-mix(in srgb, ${style.color} 72%, #000))`,
-        boxShadow: `0 6px 14px -6px ${style.color}, inset 0 1px 0 rgba(255, 255, 255, 0.25)`,
-      }}
-      aria-hidden="true"
-    >
-      {isActive && (
-        <span
-          className="pointer-events-none absolute -inset-1.5 rounded-[calc(var(--radius-control)+6px)] motion-safe:animate-pulse"
-          style={{
-            boxShadow: `0 0 0 2px color-mix(in srgb, ${style.color} 50%, transparent), 0 0 18px 2px color-mix(in srgb, ${style.color} 35%, transparent)`,
-          }}
-        />
-      )}
-      {style.icon}
-    </span>
-  );
+/** The identity face on a node card: same as AgentAvatar (kept for its callers). */
+export function AgentBotTile(props: { specialist: string; size?: number; isActive?: boolean }) {
+  return <AgentAvatar {...props} size={props.size ?? 40} />;
 }
+
+export interface StatusMeta {
+  label: string;
+  tone: StatusTone;
+  /** a CSS colour for the status dot */
+  dot: string;
+  /** still working (or waiting on the user) */
+  isActive: boolean;
+}
+
+export const STATUS_META: Record<AgentStatus, StatusMeta> = {
+  queued: { label: 'Queued', tone: 'neutral', dot: 'var(--ink-3)', isActive: false },
+  running: { label: 'Running', tone: 'accent', dot: 'var(--accent)', isActive: true },
+  waiting: { label: 'Needs approval', tone: 'warning', dot: 'var(--warn-line)', isActive: true },
+  done: { label: 'Done', tone: 'success', dot: 'var(--success-line)', isActive: false },
+  failed: { label: 'Failed', tone: 'danger', dot: 'var(--danger-line)', isActive: false },
+  stopped: { label: 'Stopped', tone: 'neutral', dot: 'var(--ink-4)', isActive: false },
+};
 
 /** A coloured dot, pulsing while the agent is active. */
 export function StatusDot({ status, size = 7 }: { status: AgentStatus; size?: number }) {
@@ -211,7 +193,7 @@ export function StatusDot({ status, size = 7 }: { status: AgentStatus; size?: nu
   );
 }
 
-/** The agent's status as a small badge with a dot. */
+/** The agent's status as the shared StatusPill (pulsing while it works). */
 export function StatusPill({
   status,
   className = '',
@@ -221,9 +203,9 @@ export function StatusPill({
 }) {
   const meta = STATUS_META[status];
   return (
-    <Badge tone={meta.tone} icon={<StatusDot status={status} size={6} />} className={className}>
+    <KitStatusPill tone={meta.tone} size="sm" pulse={meta.isActive} className={className}>
       {meta.label}
-    </Badge>
+    </KitStatusPill>
   );
 }
 

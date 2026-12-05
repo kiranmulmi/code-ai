@@ -19,7 +19,7 @@ import { Modal } from '../../components/Modal';
 import { PageLoader } from '../../components/PageLoader';
 import { Spinner } from '../../components/Spinner';
 import { errorMessage, isNotFound } from '../../lib/api';
-import { ServerIcon, TrashIcon } from '../../lib/icons';
+import { ServerIcon, ShieldIcon, TrashIcon } from '../../lib/icons';
 import { useToast } from '../../lib/toast';
 import { addMcpServer, deleteMcpServer, fetchMcpServer, replaceMcpServer } from './api';
 import { parseServerJson, TEMPLATES, toJson } from './serverForm';
@@ -278,7 +278,10 @@ export function useMcpServerForm({
                   </p>
                 </div>
                 <div className={`${SECTION} flex-1 bg-subtle`}>
-                  <p className="text-[11px] leading-snug text-ink-3">
+                  <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-2">
+                    <ShieldIcon size={12} className="text-accent-2" /> How it runs
+                  </p>
+                  <p className="mt-1 border-l-2 border-accent-soft pl-2.5 text-[11px] leading-snug text-ink-3">
                     A local server runs its command in the folder of each workspace that turns it
                     on, with only the variables in <span className="font-mono">env</span> plus
                     basics like PATH and HOME, never this app&apos;s own keys. Keys and tokens in it

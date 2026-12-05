@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { SpecialistInfo, SpecialistList } from '@app/shared';
 import { Button } from '../../components/Button';
+import { PageHeader } from '../../components/ui';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
 import { errorMessage } from '../../lib/api';
 import { AgentTreeIcon, PlusIcon } from '../../lib/icons';
@@ -110,23 +111,17 @@ export function AgentsPanel({
   return (
     <SectionPage>
       <div ref={page}>
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="eyebrow flex items-center gap-1.5">
-              <AgentTreeIcon size={12} /> Your agent team
-            </p>
-            <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight text-ink">
-              Agents
-            </h1>
-            <p className="mt-1 max-w-[60ch] text-[13.5px] leading-relaxed text-ink-3">
-              Specialists the main agent delegates to. Give each a clear “called when” line: that is
-              how it picks who gets the work.
-            </p>
-          </div>
-          <Button variant="primary" onClick={() => setDialog({ kind: 'new' })}>
-            <PlusIcon size={12} /> New specialist
-          </Button>
-        </header>
+        <PageHeader
+          eyebrowIcon={<AgentTreeIcon size={12} />}
+          eyebrow="Your agent team"
+          title="Agents"
+          description="Specialists the main agent delegates to. Give each a clear “called when” line: that is how it picks who gets the work."
+          actions={
+            <Button variant="primary" onClick={() => setDialog({ kind: 'new' })}>
+              <PlusIcon size={12} /> New specialist
+            </Button>
+          }
+        />
 
         {!agents.data ? (
           <PanelMessage isLoading={agents.isLoading} error={agents.error} onRetry={reload} />

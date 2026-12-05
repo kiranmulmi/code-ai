@@ -7,7 +7,9 @@ import {
   TerminalIcon,
   WrenchIcon,
 } from '../../lib/icons';
-import { NAV_COUNT, NAV_GROUP_LABEL, navIconClass, navRowClass } from '../chat/sidebarNav';
+import { SectionLabel } from '../../components/ui';
+import { NAV_SECTION_LABEL, navIconClass, navRowClass } from '../chat/sidebarNav';
+import { NavCount } from '../chat/ViewNav';
 import type { CustomizeSection } from './sections';
 import type { CustomizeData } from './useCustomizeData';
 
@@ -22,13 +24,13 @@ const SECTION: Record<CustomizeSection, SectionInfo> = {
   instructions: {
     label: 'Instructions',
     hint: 'How it behaves',
-    icon: <InstructionsIcon size={12} />,
+    icon: <InstructionsIcon size={11} />,
   },
-  skills: { label: 'Skills', hint: 'Know-how it loads', icon: <SkillIcon size={12} /> },
-  agents: { label: 'Agents', hint: 'Specialists it delegates to', icon: <WrenchIcon size={12} /> },
-  tools: { label: 'Tools', hint: 'Plugins AI writes for you', icon: <TerminalIcon size={12} /> },
-  mcp: { label: 'MCP servers', hint: 'Outside apps and data', icon: <ServerIcon size={12} /> },
-  memory: { label: 'Memory', hint: 'What it remembers', icon: <BrainIcon size={12} /> },
+  skills: { label: 'Skills', hint: 'Know-how it loads', icon: <SkillIcon size={11} /> },
+  agents: { label: 'Agents', hint: 'Specialists it delegates to', icon: <WrenchIcon size={11} /> },
+  tools: { label: 'Tools', hint: 'Plugins AI writes for you', icon: <TerminalIcon size={11} /> },
+  mcp: { label: 'MCP servers', hint: 'Outside apps and data', icon: <ServerIcon size={11} /> },
+  memory: { label: 'Memory', hint: 'What it remembers', icon: <BrainIcon size={11} /> },
 };
 
 /** Behavior, then capabilities, then knowledge: one row each in the sidebar. */
@@ -53,10 +55,10 @@ export function CustomizeNav({
 
   return (
     <div role="group" aria-labelledby="customize-nav-label">
-      <span id="customize-nav-label" className={NAV_GROUP_LABEL}>
+      <SectionLabel id="customize-nav-label" as="p" className={NAV_SECTION_LABEL}>
         Customize
-      </span>
-      <div className="flex flex-col">
+      </SectionLabel>
+      <div className="flex flex-col gap-px">
         {ORDER.map((id) => {
           const info = SECTION[id];
           const isActive = active === id;
@@ -78,21 +80,27 @@ export function CustomizeNav({
               {id === 'agents' && hasProblems ? (
                 <span
                   title="Some agent files can't be used"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-line"
-                />
+                  className="h-2 w-2 shrink-0 rounded-full bg-warn-line"
+                >
+                  <span className="sr-only">(some agent files can't be used)</span>
+                </span>
               ) : id === 'instructions' ? (
                 hasInstructions && (
                   <span
                     title={count.title}
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-success-line"
-                  />
+                    className="h-2 w-2 shrink-0 rounded-full bg-success-line"
+                  >
+                    <span className="sr-only">({count.title})</span>
+                  </span>
                 )
               ) : (
                 count.value !== null &&
                 count.value > 0 && (
-                  <span title={`${count.value} ${count.title}`} className={NAV_COUNT}>
-                    {count.value}
-                  </span>
+                  <NavCount
+                    value={count.value}
+                    title={`${count.value} ${count.title}`}
+                    isActive={isActive}
+                  />
                 )
               )}
             </button>

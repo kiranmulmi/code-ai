@@ -50,9 +50,9 @@ export function VoiceModeButton({
             ? 'Voice chat: talk with the agent hands-free'
             : 'Voice chat needs speech to text: set it up in Workspace settings → Voice'
       }
-      className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
         voice.isOn
-          ? 'bg-accent-soft text-accent-2'
+          ? 'bg-accent text-on-accent shadow-accent'
           : isVoiceOn
             ? 'text-ink-3 hover:bg-accent-soft hover:text-accent-2'
             : 'text-ink-4 hover:bg-surface-2 hover:text-ink-3'

@@ -25,7 +25,7 @@ export function PlanFoldRow({
       <span className="grid h-5 w-5 place-items-center rounded-full bg-success-bg text-success">
         <CheckIcon size={11} />
       </span>
-      <span className="flex min-h-5 items-center justify-between gap-2 text-[13px] text-ink-3">
+      <span className="flex min-h-5 items-center justify-between gap-2 text-[12.5px] font-medium text-ink-3">
         <span>
           {plural(steps.length, 'step')} finished
           {other ? ` (${other} skipped or failed)` : ''}
@@ -34,7 +34,7 @@ export function PlanFoldRow({
           type="button"
           onClick={onToggle}
           aria-expanded={!isFolded}
-          className="shrink-0 rounded-md border border-line bg-surface px-2 py-0.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+          className="inline-flex h-6 shrink-0 items-center rounded-md border border-line bg-surface-2 px-2 text-[11.5px] font-semibold text-ink-2 transition-colors duration-150 hover:border-line-strong hover:bg-surface hover:text-ink"
         >
           {isFolded ? 'Show' : 'Hide'}
         </button>

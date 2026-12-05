@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ChevronDownIcon, SignInIcon, SignOutIcon } from '../../lib/icons';
 import { usePopover } from '../../lib/usePopover';
+import { EntityAvatar, IconTile } from '../../components/ui';
 import { useAuth, type Guest, type SignedIn } from './authContext';
 
 const ITEM =
-  'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none transition-colors hover:bg-subtle focus-visible:bg-subtle';
+  'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium outline-none transition-colors hover:bg-subtle focus-visible:bg-subtle';
 
 /** "Kiran Mulmi" → "KM"; "kiran.mulmi@gmail.com" → "KM"; nothing usable → "?". */
 export function initialsOf(name: string | null, email: string | null): string {
@@ -16,32 +17,32 @@ export function initialsOf(name: string | null, email: string | null): string {
   return letters.toUpperCase() || '?';
 }
 
-/** The provider's photo, or the user's initials when there is none or it won't load. */
-function Avatar({ auth, size }: { auth: SignedIn; size: number }) {
+/** The provider's photo, or the user's monogram avatar when there is none or it won't load. */
+function Avatar({ auth, size }: { auth: SignedIn; size: 'xs' | 'sm' }) {
   const [hasFailed, setHasFailed] = useState(false);
   const { avatarUrl, name } = auth.profile;
   if (avatarUrl && !hasFailed) {
+    const px = size === 'xs' ? 24 : 36;
     return (
       <img
         src={avatarUrl}
         alt=""
-        width={size}
-        height={size}
+        width={px}
+        height={px}
         referrerPolicy="no-referrer"
         onError={() => setHasFailed(true)}
-        className="shrink-0 rounded-full object-cover"
-        style={{ width: size, height: size }}
+        className={`shrink-0 object-cover ring-[3px] ring-line-2 ${size === 'xs' ? 'rounded-lg' : 'rounded-xl'}`}
+        style={{ width: px, height: px }}
       />
     );
   }
+  const seed = auth.user.email ?? name ?? 'account';
   return (
-    <span
-      aria-hidden
-      className="grid shrink-0 place-items-center rounded-full bg-accent font-bold text-on-accent"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
-    >
-      {initialsOf(name, auth.user.email)}
-    </span>
+    <EntityAvatar
+      name={seed}
+      size={size}
+      icon={<span className="font-mono">{initialsOf(name, auth.user.email)}</span>}
+    />
   );
 }
 
@@ -54,12 +55,9 @@ function GuestRow({ guest }: { guest: Guest }) {
         onClick={guest.signIn}
         className="flex h-14 w-full min-w-0 items-center gap-2.5 px-4 text-left transition-colors hover:bg-subtle"
       >
-        <span
-          aria-hidden
-          className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-surface-2 text-ink-3"
-        >
+        <IconTile size="sm" tone="soft">
           <SignInIcon size={14} />
-        </span>
+        </IconTile>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] font-semibold text-ink">Sign in</span>
           <span className="block truncate text-[12px] text-ink-3">Using the app as a guest</span>
@@ -97,7 +95,7 @@ function SignedInMenu({ auth }: { auth: SignedIn }) {
           isOpen ? 'bg-subtle' : 'hover:bg-subtle'
         }`}
       >
-        <Avatar auth={auth} size={30} />
+        <Avatar auth={auth} size="xs" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] font-semibold text-ink">{name}</span>
           {email && <span className="block truncate text-[12px] text-ink-3">{email}</span>}
@@ -112,10 +110,13 @@ function SignedInMenu({ auth }: { auth: SignedIn }) {
           role="menu"
           className="absolute inset-x-2 bottom-[calc(100%+4px)] z-30 origin-bottom animate-menu-up overflow-hidden rounded-xl border border-line bg-surface shadow-float"
         >
-          <div className="flex items-center gap-3 border-b border-line-2 px-3 py-3">
-            <Avatar auth={auth} size={36} />
+          <div className="flex items-center gap-3 border-b border-line-2 bg-subtle px-3.5 py-3.5">
+            <Avatar auth={auth} size="sm" />
             <div className="min-w-0">
-              <p className="truncate text-[13.5px] font-semibold text-ink">{name}</p>
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-3">
+                Signed in
+              </p>
+              <p className="truncate text-[13.5px] font-bold text-ink">{name}</p>
               {email && <p className="truncate text-[12px] text-ink-3">{email}</p>}
             </div>
           </div>
@@ -127,9 +128,9 @@ function SignedInMenu({ auth }: { auth: SignedIn }) {
                 setIsOpen(false);
                 void auth.signOut();
               }}
-              className={`${ITEM} text-ink-2 hover:text-ink`}
+              className={`${ITEM} group text-ink-2 hover:text-danger focus-visible:text-danger`}
             >
-              <span className="grid h-6 w-6 place-items-center text-ink-3">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-surface-2 text-ink-3 transition-colors group-hover:bg-danger-bg group-hover:text-danger group-focus-visible:bg-danger-bg group-focus-visible:text-danger">
                 <SignOutIcon size={14} />
               </span>
               Sign out

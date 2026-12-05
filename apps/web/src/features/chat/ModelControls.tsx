@@ -67,13 +67,13 @@ export function ModelControls({
         to="/settings/models/new"
         state={{ from: pathname }}
         onClick={(event) => event.stopPropagation()}
-        className="inline-flex h-7 items-center gap-1.5 rounded-md bg-accent-soft px-2 text-[12px] font-medium text-accent-2 transition-colors hover:bg-accent-bg"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-accent-soft bg-accent-bg px-2.5 text-[12px] font-semibold text-accent-2 transition-colors duration-150 hover:bg-accent-soft"
       >
         <PlusIcon size={11} /> Add a model to start
       </Link>
     );
   }
-  if (!models || !model) return <span className="h-7" />;
+  if (!models || !model) return <span className="h-8" />;
 
   const effortLabel = EFFORTS.find((option) => option.value === effort)?.label ?? 'Auto';
   const voiceModel = models.find((m) => m.id === helpers.voiceModelId) ?? null;

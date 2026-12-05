@@ -96,11 +96,20 @@ function parseDiff(diff: string): { lines: DiffLine[]; oldText: string; newText:
 }
 
 const ROW: Record<LineKind, string> = {
-  hunk: 'bg-accent-soft text-ink-3',
+  hunk: 'bg-accent-bg text-accent-2',
   context: '',
   add: 'bg-success-bg',
   del: 'bg-danger-bg',
   note: 'text-ink-3 italic',
+};
+
+/** A 3px edge on the gutter marks added and removed lines even without colour vision cues. */
+const EDGE: Record<LineKind, string> = {
+  hunk: 'border-l-transparent',
+  context: 'border-l-transparent',
+  add: 'border-l-success',
+  del: 'border-l-danger',
+  note: 'border-l-transparent',
 };
 
 const MARK: Record<LineKind, ReactNode> = {
@@ -133,7 +142,7 @@ export function DiffView({ path, diff }: { path: string; diff: string }) {
 
   if (parsed.lines.length === 0) {
     return (
-      <p className="px-3 py-2.5 text-[12.5px] text-ink-3">
+      <p className="px-3 py-2.5 text-[12.5px] italic text-ink-3">
         No line changes (mode or permissions only).
       </p>
     );
@@ -149,18 +158,23 @@ export function DiffView({ path, diff }: { path: string; diff: string }) {
             return (
               <tr key={index} className={ROW[line.kind]}>
                 {isWide ? (
-                  <td colSpan={4} className="whitespace-pre px-3 py-0.5 text-[11.5px]">
+                  <td
+                    colSpan={4}
+                    className="whitespace-pre border-y border-accent-soft px-3 py-0.5 text-[11px]"
+                  >
                     {line.text}
                   </td>
                 ) : (
                   <>
-                    <td className="w-[1%] select-none whitespace-nowrap pl-2 pr-1.5 text-right text-ink-4 tabular-nums">
+                    <td
+                      className={`w-[1%] select-none whitespace-nowrap border-l-[3px] pl-1.5 pr-1.5 text-right text-[11px] text-ink-4 tabular-nums ${EDGE[line.kind]}`}
+                    >
                       {line.oldNumber ?? ''}
                     </td>
-                    <td className="w-[1%] select-none whitespace-nowrap pr-2 text-right text-ink-4 tabular-nums">
+                    <td className="w-[1%] select-none whitespace-nowrap border-r border-line-2 pr-2 text-right text-[11px] text-ink-4 tabular-nums">
                       {line.newNumber ?? ''}
                     </td>
-                    <td className="w-[1%] select-none pr-1.5">{MARK[line.kind]}</td>
+                    <td className="w-[1%] select-none pl-1.5 pr-1">{MARK[line.kind]}</td>
                     <td className="whitespace-pre pr-3 text-ink">
                       {coloured?.length ? coloured : line.text || ' '}
                     </td>

@@ -17,7 +17,8 @@ import { Modal } from '../../components/Modal';
 import { PageLoader } from '../../components/PageLoader';
 import { Spinner } from '../../components/Spinner';
 import { ApiError, errorMessage, isNotFound } from '../../lib/api';
-import { DownloadIcon, FileIcon, SkillIcon, TrashIcon } from '../../lib/icons';
+import { DownloadIcon, FileIcon, FolderIcon, SkillIcon, TrashIcon } from '../../lib/icons';
+import { SectionLabel, Surface } from '../../components/ui';
 import { useToast } from '../../lib/toast';
 import {
   createSkill,
@@ -410,12 +411,13 @@ export function SkillDialog({
 
             {files !== null && (
               <div className={SECTION}>
-                <span className={LABEL}>
-                  Files{' '}
-                  <span className="font-normal text-ink-3">
-                    · {files.length} besides {SKILL_MAIN_FILE}
-                  </span>
-                </span>
+                <SectionLabel
+                  icon={<FolderIcon size={12} />}
+                  count={files.length}
+                  aside={<span className="text-[12px] text-ink-3">besides {SKILL_MAIN_FILE}</span>}
+                >
+                  Files
+                </SectionLabel>
                 {files.length === 0 ? (
                   <p className={HINT}>This skill folder has no other files.</p>
                 ) : (
@@ -445,11 +447,15 @@ export function SkillDialog({
                     ))}
                   </ul>
                 )}
-                <p className={HINT}>
+                <Surface
+                  tone="subtle"
+                  padding="sm"
+                  className="mt-3 text-[12.5px] leading-relaxed text-ink-3"
+                >
                   The agent reads these with read_skill_file when the instructions point to them,
                   and copies them into the project with copy_skill_file. To change them, upload the
                   folder again and replace this skill.
-                </p>
+                </Surface>
               </div>
             )}
           </form>

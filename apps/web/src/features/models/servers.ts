@@ -13,3 +13,21 @@ export const SERVER_PRESETS = [
 export function serverLabel({ baseUrl }: Pick<ModelProfile, 'baseUrl'>): string {
   return (baseUrl ?? 'https://api.openai.com/v1').replace(/^https?:\/\//, '');
 }
+
+/**
+ * Who serves the model, as a name for its avatar: the matching preset ("OpenAI", "Ollama"),
+ * or the server's host for any other URL.
+ */
+export function providerName({ baseUrl }: Pick<ModelProfile, 'baseUrl'>): string {
+  const url = (baseUrl ?? '').trim().replace(/\/+$/, '');
+  const preset = SERVER_PRESETS.find((option) => option.baseUrl === url);
+  if (preset) return preset.label;
+  return url.replace(/^https?:\/\//, '').split(/[/:]/)[0] || 'Server';
+}
+
+/** "128K", "1M": a token count short enough for a chip. */
+export function tokenLabel(tokens: number): string {
+  return tokens >= 1_000_000
+    ? `${Number((tokens / 1_000_000).toFixed(1))}M`
+    : `${Math.round(tokens / 1_000)}K`;
+}

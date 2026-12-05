@@ -34,10 +34,10 @@ export function ChatUsageLine({
   );
   return (
     <p
-      className="mx-auto mt-1.5 flex w-full max-w-[1000px] flex-wrap items-center gap-x-1.5 px-1 text-[11.5px] tabular-nums text-ink-3"
+      className="mx-auto mt-2 flex w-full max-w-[1000px] flex-wrap items-center gap-x-1.5 gap-y-1 px-2 text-[11.5px] tabular-nums text-ink-3"
       title={`${usage.inputTokens.toLocaleString('en')} input (${cached.toLocaleString('en')} of it read from the model server's cache, billed lower) and ${usage.outputTokens.toLocaleString('en')} output tokens in this chat`}
     >
-      <span>Tokens in this chat:</span>
+      <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-4">Tokens</span>
       {onShowUsage && total > 0 ? (
         <button
           type="button"

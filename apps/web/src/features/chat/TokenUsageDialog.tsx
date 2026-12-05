@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import type { ModelCallUsage, TokenGroup, Usage } from '@app/shared';
 import { Modal } from '../../components/Modal';
+import { DETAIL_LABEL, DetailRow, DetailRows } from '../../components/ui';
 import { compactNumber, plural } from '../../lib/format';
 import { ChevronRightIcon, PulseIcon } from '../../lib/icons';
 import { MessageTime } from './MessageTime';
@@ -171,12 +172,12 @@ function Composition({
   return (
     <section className="min-w-0">
       <h3
-        className={`mb-1.5 flex items-baseline justify-between gap-2 font-semibold text-ink ${
-          isCompact ? 'text-[12px]' : 'text-[13px]'
+        className={`mb-2 flex items-center justify-between gap-2 ${
+          isCompact ? 'text-[12px] font-semibold text-ink' : `${DETAIL_LABEL} !text-ink-2`
         }`}
       >
         {title}
-        <span className="text-[11.5px] font-normal tabular-nums text-ink-3">
+        <span className="text-[11.5px] font-normal normal-case tracking-normal tabular-nums text-ink-3">
           {compactNumber(whole)} tokens
         </span>
       </h3>
@@ -275,22 +276,25 @@ function Totals({ usage, count }: { usage: Usage; count: string }) {
       note: reasoning ? `of which reasoning: ${compactNumber(reasoning)}` : null,
     },
   ];
-  // One line, wrapping on narrow screens: the breakdown below is what the popup is for.
+  // Label / value rows like the agents' detail pane; the breakdown below is what the popup is for.
   return (
-    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl border border-line bg-subtle px-3.5 py-2 text-[12.5px]">
-      {tiles.map((tile) => (
-        <div key={tile.label} className="flex items-baseline gap-1.5">
-          <dt className="text-ink-3">{tile.label}</dt>
-          <dd
-            className="text-[15px] font-bold tabular-nums text-ink"
-            title={`${exact(tile.value)} tokens`}
-          >
-            {compactNumber(tile.value)}
-          </dd>
-          {tile.note && <dd className="tabular-nums text-ink-3">({tile.note})</dd>}
-        </div>
-      ))}
-    </dl>
+    <div className="overflow-hidden rounded-xl border border-line bg-subtle">
+      <DetailRows className="border-t-0">
+        {tiles.map((tile) => (
+          <DetailRow key={tile.label} label={tile.label} labelWidth={96}>
+            <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+              <span
+                className="text-[15px] font-bold tabular-nums text-ink"
+                title={`${exact(tile.value)} tokens`}
+              >
+                {compactNumber(tile.value)}
+              </span>
+              {tile.note && <span className="tabular-nums text-ink-3">{tile.note}</span>}
+            </span>
+          </DetailRow>
+        ))}
+      </DetailRows>
+    </div>
   );
 }
 

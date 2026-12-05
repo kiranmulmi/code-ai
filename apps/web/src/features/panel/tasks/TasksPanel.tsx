@@ -9,6 +9,7 @@ import { ChevronRightIcon, PlayIcon, PulseIcon, RefreshIcon, StopIcon } from '..
 import { useNow } from '../../../lib/useNow';
 import { usePageVisible } from '../../../lib/usePageVisible';
 import { useToast } from '../../../lib/toast';
+import { EmptyState, SectionLabel, StatusPill, Surface } from '../../../components/ui';
 import { PanelMessage } from '../PanelMessage';
 import { fetchTask, startTask, stopTask } from './api';
 import type { useRunningTasks } from './useRunningTasks';
@@ -47,15 +48,16 @@ export function TasksPanel({
 
   return (
     <div className="min-h-full">
-      <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-b border-line-2 bg-surface py-1.5 pl-4 pr-2">
-        <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
-          <PulseIcon size={13} className="shrink-0 text-accent" />
-          {tasks
-            ? tasks.length
-              ? `${plural(tasks.length, 'task')} running`
-              : 'Nothing running'
-            : ''}
-        </span>
+      <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-b border-line-2 bg-surface py-1.5 pl-3 pr-2">
+        <SectionLabel
+          as="h2"
+          icon={<PulseIcon size={13} className="shrink-0 text-accent" />}
+          count={tasks?.length}
+          className="mb-0 min-w-0"
+        >
+          Running
+          {tasks && <span className="sr-only">: {plural(tasks.length, 'task')}</span>}
+        </SectionLabel>
         <IconButton onClick={reload} disabled={isRefreshing} aria-label="Refresh" title="Refresh">
           {isRefreshing ? <Spinner size={12} /> : <RefreshIcon />}
         </IconButton>
@@ -70,9 +72,12 @@ export function TasksPanel({
       />
 
       {tasks && error && (
-        <p role="alert" className="border-b border-line-2 px-4 py-2 text-[12.5px] text-danger">
-          {error} The list below may be out of date.
-        </p>
+        <div className="border-b border-line-2 px-3 py-2">
+          <Surface tone="flat" accentEdge="warn" role="alert" className="px-3 py-2 text-[12.5px]">
+            <span className="text-danger">{error}</span>{' '}
+            <span className="text-ink-3">The list below may be out of date.</span>
+          </Surface>
+        </div>
       )}
 
       {!tasks ? (
@@ -80,10 +85,14 @@ export function TasksPanel({
           <PanelMessage isLoading={!error} error={error} onRetry={reload} />
         </div>
       ) : tasks.length === 0 ? (
-        <p className="px-4 py-6 text-center text-[13px] leading-relaxed text-ink-3">
-          No background tasks running. Start one above, or ask the agent to start something that
-          keeps running, like a dev server or a watcher. It shows here until it stops.
-        </p>
+        <div className="p-3">
+          <EmptyState
+            align="center"
+            icon={<PulseIcon size={20} />}
+            title="Nothing running"
+            text="Start a command above, or ask the agent to start something that keeps running, like a dev server or a watcher. It shows here until it stops."
+          />
+        </div>
       ) : (
         tasks.map((task) => (
           <TaskRow
@@ -149,7 +158,7 @@ function CommandBox({
       }}
       className="border-b border-line-2 px-3 py-2"
     >
-      <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 transition-colors focus-within:border-accent">
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-subtle px-2.5 transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-accent focus-within:bg-surface focus-within:shadow-[0_0_0_3px_var(--accent-bg)]">
         <span aria-hidden className="font-mono text-[12.5px] font-bold text-accent">
           $
         </span>
@@ -228,12 +237,12 @@ function TaskRow({
   };
 
   return (
-    <div className="border-b border-line-2 last:border-b-0">
-      <div
-        className={`group flex h-10 items-center gap-2 pl-3 pr-2 transition-colors hover:bg-subtle ${
-          isOpen ? 'bg-subtle' : ''
-        }`}
-      >
+    <div
+      className={`border-b border-l-[3px] border-b-line-2 transition-colors last:border-b-0 ${
+        isOpen ? 'border-l-accent bg-subtle' : 'border-l-transparent'
+      }`}
+    >
+      <div className="group flex h-11 items-center gap-2 pl-2.5 pr-2 transition-colors hover:bg-subtle">
         <button
           type="button"
           onClick={onToggle}
@@ -245,8 +254,9 @@ function TaskRow({
             size={10}
             className={`shrink-0 text-ink-4 transition-transform ${isOpen ? 'rotate-90' : ''}`}
           />
-          <span aria-hidden className="live-dot bg-success" />
-          <span className="sr-only">Running:</span>
+          <StatusPill tone="success" size="sm" pulse>
+            Running
+          </StatusPill>
           <span className="min-w-0 flex-1 truncate font-mono">
             {task.cwd !== '.' && <span className="text-ink-3">{task.cwd}/ </span>}
             <span className="font-semibold text-ink">{task.command}</span>
@@ -277,7 +287,13 @@ function TaskRow({
           {isStopping ? <Spinner size={11} /> : <StopIcon size={10} />} Stop
         </button>
       </div>
-      {isOpen && <TaskOutput workspaceId={workspaceId} taskId={task.id} />}
+      {isOpen && (
+        <div className="px-2.5 pb-2.5">
+          <Surface tone="flat" className="overflow-hidden">
+            <TaskOutput workspaceId={workspaceId} taskId={task.id} />
+          </Surface>
+        </div>
+      )}
     </div>
   );
 }
@@ -319,7 +335,7 @@ function TaskOutput({ workspaceId, taskId }: { workspaceId: string; taskId: stri
 
   if (output === null) {
     return (
-      <div className="flex items-center gap-2 border-t border-line-2 px-3 py-2.5 text-[12.5px] text-ink-3">
+      <div className="flex items-center gap-2 px-3 py-2.5 text-[12.5px] text-ink-3">
         {error ? (
           <span className="text-danger">{error}</span>
         ) : (
@@ -337,7 +353,7 @@ function TaskOutput({ workspaceId, taskId }: { workspaceId: string; taskId: stri
         const node = event.currentTarget;
         isPinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
       }}
-      className="max-h-80 overflow-auto border-t border-line-2 bg-subtle px-3 py-2 font-mono text-[11.5px] leading-relaxed text-ink-2 [overflow-wrap:anywhere] whitespace-pre-wrap"
+      className="max-h-80 overflow-auto px-3 py-2 font-mono text-[11.5px] leading-relaxed text-ink-2 [overflow-wrap:anywhere] whitespace-pre-wrap"
     >
       {output.trimEnd() || <span className="text-ink-3">No output yet.</span>}
     </pre>

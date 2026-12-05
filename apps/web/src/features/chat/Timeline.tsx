@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
  * with even spacing. No rail or dots: each block carries its own small icon where it helps.
  */
 export function Timeline({ children }: { children: ReactNode }) {
-  return <ol className="flex flex-col gap-2.5">{children}</ol>;
+  return <ol className="flex flex-col gap-3">{children}</ol>;
 }
 
 /** One block in the stack: an optional leading icon, its content to the right. */

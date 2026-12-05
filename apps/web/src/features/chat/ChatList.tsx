@@ -1,18 +1,23 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { ChatSummary } from '@app/shared';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
+import { EmptyState, SectionLabel, Surface, TextButton } from '../../components/ui';
 import { errorMessage } from '../../lib/api';
-import { ChatIcon, ChevronRightIcon } from '../../lib/icons';
+import { ChevronRightIcon } from '../../lib/icons';
 import { useToast } from '../../lib/toast';
 import { deleteChat, renameChat } from './api';
 import { groupChatsByDay } from './chatGroups';
 import { ChatListItem } from './ChatListItem';
+import { NAV_SECTION_LABEL } from './sidebarNav';
 
 /** How many chats the sidebar shows before "Show more" appears. */
 const VISIBLE_CHAT_LIMIT = 8;
 
 const SHIMMER =
   'block animate-shimmer rounded-md bg-[linear-gradient(90deg,var(--surface-2)_0%,var(--line-2)_50%,var(--surface-2)_100%)] bg-[length:200%_100%] motion-reduce:animate-none';
+
+/** A day group's heading id ("Previous 7 days" → "chat-group-previous-7-days"). */
+const groupHeadingId = (label: string) => `chat-group-${label.toLowerCase().replace(/\s+/g, '-')}`;
 
 /** The workspace's saved chats grouped by day, filtered by `query`, with rename and delete. */
 export function ChatList({
@@ -94,18 +99,21 @@ export function ChatList({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-1">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-3 pt-1 [scrollbar-width:thin]">
         {error && !chats ? (
-          <p
+          <Surface
             role="alert"
-            className="mx-2.5 mt-2 border border-l-[3px] border-line border-l-danger-line bg-danger-bg px-3 py-2 text-[13px] text-danger"
+            tone="flat"
+            padding="sm"
+            accentEdge="danger"
+            className="mx-1 mt-2 text-[12.5px] text-danger"
           >
             {errorMessage(error, "Couldn't load the chats.")}
-          </p>
+          </Surface>
         ) : null}
 
         {!chats && !error && (
-          <div aria-hidden className="flex flex-col gap-3.5 px-4 pt-4">
+          <div aria-hidden className="flex flex-col gap-3.5 px-2.5 pt-4">
             <span className={`${SHIMMER} h-2.5 w-14`} />
             {[78, 62, 70].map((width) => (
               <span key={width} className="flex items-center gap-2.5">
@@ -117,29 +125,31 @@ export function ChatList({
         )}
 
         {chats && chats.length === 0 && (
-          <div className="flex flex-col items-center px-6 pt-10 text-center">
-            <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-ink-3">
-              <ChatIcon size={18} />
-            </span>
-            <p className="text-[13px] font-medium text-ink">No chats yet</p>
-            <p className="mt-1 text-[12.5px] leading-snug text-ink-3">
-              Your conversations in this workspace are saved here.
-            </p>
-          </div>
+          <EmptyState
+            compact
+            align="center"
+            title="No chats yet"
+            text="Your conversations in this workspace are saved here."
+            className="mx-1 mt-3 !px-4 !py-8"
+          />
         )}
 
         {chats && chats.length > 0 && groups.length === 0 && (
-          <p className="px-4 pt-4 text-[13px] leading-snug text-ink-3">
+          <p className="px-2.5 pt-4 text-[12.5px] leading-snug text-ink-3">
             No chats match <span className="font-medium text-ink-2">“{query.trim()}”</span>.
           </p>
         )}
 
         {groups.map((group) => (
-          <section key={group.label} aria-label={group.label} className="pt-2">
-            <h2 className="px-7 pb-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-4">
+          <section key={group.label} aria-labelledby={groupHeadingId(group.label)}>
+            <SectionLabel
+              id={groupHeadingId(group.label)}
+              count={group.chats.length}
+              className={NAV_SECTION_LABEL}
+            >
               {group.label}
-            </h2>
-            <ul className="flex flex-col">
+            </SectionLabel>
+            <ul className="flex flex-col gap-px">
               {group.chats.map((chat) => {
                 const isActive = chat.id === activeChatId;
                 return (
@@ -159,16 +169,14 @@ export function ChatList({
         ))}
 
         {showToggleButton && (
-          <button
-            type="button"
+          <TextButton
             onClick={() => setIsExpanded((current) => !current)}
-            className="mx-3 mt-0.5 flex h-[26px] items-center gap-2 rounded-r-xl pl-4 pr-2 text-left text-[12px] font-medium text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
+            aria-expanded={isExpanded}
+            className="ml-2.5 mt-2 self-start"
           >
-            <span aria-hidden className="grid h-4 w-4 shrink-0 place-items-center">
-              <ChevronRightIcon size={11} className={isExpanded ? '-rotate-90' : 'rotate-90'} />
-            </span>
+            <ChevronRightIcon size={10} className={isExpanded ? '-rotate-90' : 'rotate-90'} />
             {isExpanded ? 'Show less' : `Show ${hiddenCount} more`}
-          </button>
+          </TextButton>
         )}
       </div>
       <ConfirmDeleteDialog

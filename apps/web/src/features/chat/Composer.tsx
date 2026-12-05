@@ -293,17 +293,19 @@ export function Composer({
           setIsDragging(false);
           dropPaths(event);
         }}
-        className={`relative mx-auto w-full max-w-[1000px] cursor-text rounded-2xl border bg-surface shadow-card transition-[border-color,box-shadow] focus-within:border-line-strong focus-within:shadow-float ${
-          isDragging ? 'border-accent' : 'border-line hover:border-line-strong'
+        className={`relative mx-auto w-full max-w-[1000px] cursor-text rounded-2xl border bg-surface shadow-card transition-[border-color,box-shadow] duration-150 focus-within:border-accent-soft focus-within:shadow-float focus-within:ring-4 focus-within:ring-accent-bg ${
+          isDragging
+            ? 'border-accent ring-4 ring-accent-bg'
+            : 'border-line hover:border-line-strong'
         }`}
       >
         {isDragging && (
-          <div className="pointer-events-none absolute inset-0 z-10 grid animate-fade-in place-items-center rounded-2xl bg-accent-soft text-[13px] font-medium text-accent">
+          <div className="pointer-events-none absolute inset-0 z-10 grid animate-fade-in place-items-center rounded-2xl border-2 border-dashed border-accent bg-accent-soft text-[13px] font-semibold text-accent-2">
             Drop to insert the path
           </div>
         )}
         {files.drafts.length > 0 && (
-          <div className="flex flex-wrap gap-2 px-3 pt-3">
+          <div className="flex flex-wrap gap-2 border-b border-line-2 px-3 pb-2.5 pt-3">
             {files.drafts.map((draft) => (
               <AttachmentChip
                 key={draft.key}
@@ -402,8 +404,8 @@ export function Composer({
             }`}
           />
         </div>
-        <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pl-2.5">
-          <div className="flex min-w-0 items-center gap-0.5">
+        <div className="flex items-center justify-between gap-2 rounded-b-2xl border-t border-line-2 bg-subtle px-2.5 py-2">
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               onClick={(event) => {
@@ -417,7 +419,7 @@ export function Composer({
                   ? `At most ${ATTACHMENT_LIMITS.perMessage} files per message`
                   : 'Attach files: images, PDFs, Word documents, text'
               }
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-accent-soft hover:text-accent-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 outline-none transition-colors duration-150 hover:bg-accent-bg hover:text-accent-2 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
             >
               <PaperclipIcon size={16} />
             </button>
@@ -446,7 +448,7 @@ export function Composer({
                     ? 'Improve this prompt: clearer and more specific, same request'
                     : 'Type a prompt to improve it'
               }
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-accent-soft hover:text-accent-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-ink-3"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 outline-none transition-colors duration-150 hover:bg-accent-bg hover:text-accent-2 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-ink-3"
             >
               {isImproving ? <Spinner size={13} label="Improving" /> : <WandIcon size={16} />}
             </button>
@@ -458,14 +460,14 @@ export function Composer({
                   undoImprove();
                 }}
                 title="Put back what you typed"
-                className="h-7 shrink-0 rounded-lg px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                className="h-8 shrink-0 rounded-full px-2.5 text-[12px] font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
               >
                 Undo
               </button>
             )}
             {!isDictating && (
               <>
-                <span aria-hidden className="mx-1 h-4 w-px bg-line" />
+                <span aria-hidden className="mx-1.5 h-5 w-px bg-line" />
                 <div className="min-w-0">{controls}</div>
               </>
             )}
@@ -498,7 +500,7 @@ export function Composer({
                       ? 'Send the text now: the agent reads it before its next step. Files wait for your next message.'
                       : 'Send now: the agent reads it before its next step'
                   }
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent pl-3 pr-3.5 text-[13px] font-medium text-on-accent shadow-accent transition-[background-color,transform] hover:bg-accent-hover enabled:hover:-translate-y-px disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-4 disabled:shadow-none"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent pl-3 pr-3.5 text-[13px] font-semibold text-on-accent shadow-accent transition-[background-color,transform] hover:bg-accent-hover enabled:hover:-translate-y-px disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-4 disabled:shadow-none"
                 >
                   <SendIcon size={14} />
                   <span className="hidden sm:inline">Send now</span>
@@ -514,7 +516,7 @@ export function Composer({
                   disabled={isStopping}
                   aria-label={isStopping ? 'Stopping' : 'Stop the agent'}
                   title={isStopping ? 'Stopping…' : 'Stop the agent'}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-surface transition-[background-color,transform] hover:bg-ink-2 enabled:hover:-translate-y-px disabled:cursor-wait disabled:opacity-70"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-surface transition-[background-color,transform] hover:bg-ink-2 enabled:hover:-translate-y-px disabled:cursor-wait disabled:opacity-70"
                 >
                   {isStopping ? <Spinner size={13} label="Stopping" /> : <StopIcon size={14} />}
                 </button>
@@ -530,7 +532,7 @@ export function Composer({
                         ? 'Waiting for uploads…'
                         : 'Send'
                   }
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-on-accent shadow-accent transition-[background-color,transform] hover:bg-accent-hover enabled:hover:-translate-y-px disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-4 disabled:shadow-none"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-on-accent shadow-accent transition-[background-color,transform] hover:bg-accent-hover enabled:hover:-translate-y-px disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-4 disabled:shadow-none"
                 >
                   <SendIcon size={15} />
                 </button>

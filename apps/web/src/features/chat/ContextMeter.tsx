@@ -28,9 +28,9 @@ export function ContextMeter({
       className="ml-auto inline-flex items-center gap-1.5"
       title={`The last request used ${usedTokens.toLocaleString('en')} tokens. Older messages are summarized for the model at ${Math.round(summarizesAt).toLocaleString('en')} tokens (the model's full window is ${windowTokens.toLocaleString('en')}).`}
     >
-      <span aria-hidden className="h-1 w-12 overflow-hidden rounded-full bg-line-2">
+      <span aria-hidden className="h-1.5 w-14 overflow-hidden rounded-full bg-line-2">
         <span
-          className={`block h-full rounded-full ${isNear ? 'bg-warn' : 'bg-accent'}`}
+          className={`block h-full rounded-full transition-[width] duration-300 ${isNear ? 'bg-warn' : 'bg-accent'}`}
           style={{ width: `${Math.max(2, percent)}%` }}
         />
       </span>

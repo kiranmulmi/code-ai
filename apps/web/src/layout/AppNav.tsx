@@ -1,7 +1,7 @@
 import type { AppInfo, Workspace } from '@app/shared';
 import { IconButton } from '../components/IconButton';
 import { WorkspaceSwitcher } from '../features/workspaces/WorkspaceSwitcher';
-import { MenuIcon } from '../lib/icons';
+import { ChevronRightIcon, MenuIcon } from '../lib/icons';
 import { Brand } from './Brand';
 import { ConnectionMenu } from './ConnectionMenu';
 import { ThemeToggle } from './ThemeToggle';
@@ -57,9 +57,7 @@ export function AppNav({
 
       <Brand />
 
-      <span aria-hidden className={`shrink-0 select-none text-[20px] font-light text-line-strong`}>
-        /
-      </span>
+      <ChevronRightIcon size={11} className="shrink-0 text-ink-3" />
 
       <div className="min-w-0">
         <WorkspaceSwitcher
@@ -72,7 +70,7 @@ export function AppNav({
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
         <ConnectionMenu info={info} error={infoError} workspace={workspace} />
-        <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
+        <span aria-hidden className="mx-1 hidden h-5 w-px bg-line-2 sm:block" />
         <ThemeToggle />
         {workspace && <WorkspaceSettingsLink workspace={workspace} />}
       </div>

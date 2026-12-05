@@ -12,6 +12,7 @@ import {
   WEB_APP,
   DEFAULT_DISABLED_TOOLS,
   LIMITS,
+  TOOL_GROUPS,
   workspaceInputSchema,
   workspaceSlug,
   workspaceUpdateSchema,
@@ -19,16 +20,32 @@ import {
   type Workspace,
 } from '@app/shared';
 import { Button } from '../../components/Button';
-import { ERROR, HINT, INPUT, INPUT_ERROR, INPUT_OK, LABEL } from '../../components/form';
-
-/** One section of a tab: flat on the popup (no card), split by thin lines. */
-const SECTION = 'py-5 first:pt-1';
+import { ERROR, INPUT, INPUT_ERROR, INPUT_OK } from '../../components/form';
+import {
+  Chip,
+  EntityAvatar,
+  Fieldset,
+  HeroCard,
+  StatusPill,
+  entityColor,
+} from '../../components/ui';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
 import { PageLoader } from '../../components/PageLoader';
 import { Spinner } from '../../components/Spinner';
 import { FormActions, usePageHeader } from '../../layout/pageHeader';
 import { errorMessage, isNotFound } from '../../lib/api';
-import { FolderIcon, TrashIcon } from '../../lib/icons';
+import {
+  ChatIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  GearIcon,
+  GitDiffIcon,
+  MicIcon,
+  PanelIcon,
+  TerminalIcon,
+  TrashIcon,
+  WrenchIcon,
+} from '../../lib/icons';
 import { fromPath, tabFromState } from '../../lib/routerState';
 import { useToast } from '../../lib/toast';
 import {
@@ -68,9 +85,9 @@ const VOICE_FIELDS = [
 const FOLDER_CHECK_DELAY_MS = WEB_APP.folderCheckDelayMs;
 
 const TABS = [
-  { id: 'general', label: 'General' },
-  { id: 'agent', label: 'Tools' },
-  { id: 'voice', label: 'Voice' },
+  { id: 'general', label: 'General', icon: <GearIcon size={14} /> },
+  { id: 'agent', label: 'Tools', icon: <WrenchIcon size={14} /> },
+  { id: 'voice', label: 'Voice', icon: <MicIcon size={14} /> },
 ] as const;
 type FormTab = (typeof TABS)[number]['id'];
 
@@ -101,7 +118,11 @@ function toFieldErrors(issues: ReadonlyArray<{ path: PropertyKey[]; message: str
   return errors;
 }
 
-/** One setting: its label and a short hint, with the control under them at full width. */
+/**
+ * One setting as a Fieldset row (the kit's FormField look): label and hint on the left, the
+ * control on the right from sm, stacked on a narrow column. Local rather than FormField so the
+ * control keeps its own fixed id (links and error wiring use it).
+ */
 function Field({
   id,
   label,
@@ -114,15 +135,20 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={SECTION}>
-      <label htmlFor={id} className={LABEL}>
-        {label}
-      </label>
-      <p className="mt-0.5 text-[13px] leading-snug text-ink-3">{hint}</p>
+    <div className="grid gap-2 px-5 py-4 sm:grid-cols-[200px_1fr] sm:gap-6">
+      <div className="min-w-0">
+        <label htmlFor={id} className="block text-[13px] font-semibold text-ink">
+          {label}
+        </label>
+        <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{hint}</p>
+      </div>
       <div className="min-w-0">{children}</div>
     </div>
   );
 }
+
+/** Inputs sit level with their label in a Field row: drop the form classes' top margin. */
+const FIELD_INPUT = `${INPUT} !mt-0`;
 
 /**
  * Shared create and edit form for a workspace: `/workspaces/new` and
@@ -134,7 +160,7 @@ type EmbedOptions = { workspaceId: string; onDirtyChange?: (isDirty: boolean) =>
 /** The form's buttons in a sticky bar under it, for when it's embedded (no header slot). */
 function InlineActions({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3">
+    <div className="sticky bottom-0 z-10 -mx-1 mt-6 flex items-center justify-end gap-2 rounded-t-2xl border border-b-0 border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.25)] backdrop-blur">
       {children}
     </div>
   );
@@ -356,7 +382,7 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
     hidden: tab !== id,
     // `hidden` alone loses to the `flex` class, so the class hides it too. Hidden tabs stay
     // mounted, so what's typed in them is kept.
-    className: tab === id ? 'flex flex-col divide-y divide-line-2' : 'hidden',
+    className: tab === id ? 'flex flex-col gap-4' : 'hidden',
   });
 
   const submit = (event: FormEvent) => {
@@ -448,238 +474,356 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
     models.data !== null &&
     !models.data.some((model) => model.id === quickChatModelId);
 
+  const heroName = name.trim() || (isEdit ? (loaded?.name ?? 'Workspace') : 'New workspace');
+  const toolsOn = TOOL_GROUPS.length - disabledTools.length;
+  const tabsOn = Number(hasTerminalTab) + Number(hasGitTab);
+
   return (
     <div className="w-full">
       {isLoading ? (
         <PageLoader />
       ) : (
-        <form
-          id="workspace-form"
-          noValidate
-          onSubmit={submit}
-          className="flex flex-col gap-4 md:flex-row md:gap-6"
-        >
-          {/* Vertical tabs beside the form; a row above it on phones. */}
-          <div
-            role="tablist"
-            aria-label="Workspace settings"
-            aria-orientation="vertical"
-            onKeyDown={moveTab}
-            className="-mx-1 flex shrink-0 gap-1 overflow-x-auto border-b border-line pb-2 md:sticky md:top-0 md:mx-0 md:w-44 md:flex-col md:self-start md:overflow-visible md:border-b-0 md:border-r md:pb-0 md:pr-4"
+        <>
+          {/* Who this is: the workspace's face, name and folder, with what it has turned on. */}
+          <HeroCard
+            className="mb-5 animate-rise"
+            icon={
+              <EntityAvatar
+                name={heroName}
+                color={entityColor(workspaceId ?? (name.trim() || 'workspace'))}
+                size="lg"
+                className="!h-12 !w-12"
+              />
+            }
+            eyebrow={isEdit ? 'Workspace' : 'New workspace'}
+            title={<span className="break-words">{heroName}</span>}
+            description={
+              folderPath.trim() ? (
+                <span
+                  className="block truncate font-mono text-[12px] text-ink-2"
+                  title={folderPath.trim()}
+                >
+                  {folderPath.trim()}
+                </span>
+              ) : (
+                'Pick a folder for the agent to work in.'
+              )
+            }
+            status={
+              !isEdit ? (
+                <StatusPill tone="accent">Not created yet</StatusPill>
+              ) : isDirty ? (
+                <StatusPill tone="warning">Unsaved changes</StatusPill>
+              ) : (
+                <StatusPill tone="success">Saved</StatusPill>
+              )
+            }
+            footer={
+              <ul aria-label="Turned on" className="flex flex-wrap gap-1.5">
+                <Chip as="li" size="sm" variant="muted" icon={<WrenchIcon size={11} />}>
+                  {toolsOn} of {TOOL_GROUPS.length} tool groups
+                </Chip>
+                <Chip
+                  as="li"
+                  size="sm"
+                  variant={voice.isOn ? 'tinted' : 'struck'}
+                  icon={<MicIcon size={11} />}
+                  srLabel={voice.isOn ? undefined : '(off)'}
+                >
+                  Voice
+                </Chip>
+                <Chip as="li" size="sm" variant="muted" icon={<PanelIcon size={11} />}>
+                  {tabsOn === 0 ? 'No extra tabs' : `${tabsOn} extra tab${tabsOn === 1 ? '' : 's'}`}
+                </Chip>
+                {isFolderChanged && (
+                  <Chip as="li" size="sm" variant="warning" icon={<FolderIcon size={11} />}>
+                    Folder moves on save
+                  </Chip>
+                )}
+              </ul>
+            }
+          />
+
+          <form
+            id="workspace-form"
+            noValidate
+            onSubmit={submit}
+            className="flex flex-col gap-4 md:flex-row md:gap-6"
           >
-            {TABS.map((item) => {
-              const isActive = tab === item.id;
-              const hasError = tabWithError(errors) === item.id;
-              return (
-                <button
-                  key={item.id}
-                  id={`workspace-tab-${item.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`workspace-panel-${item.id}`}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => setTab(item.id)}
-                  className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-left text-[13px] font-medium transition-colors ${
-                    isActive
-                      ? 'bg-accent-soft text-ink'
-                      : 'text-ink-2 hover:bg-subtle hover:text-ink'
-                  }`}
-                >
-                  {item.label}
-                  {hasError && (
-                    <span
-                      aria-label="has an error"
-                      className="h-1.5 w-1.5 rounded-full bg-danger"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div {...panelProps('general')}>
-              <Field id="workspace-name" label="Name" hint="Shown in the sidebar and the switcher.">
-                <input
-                  id="workspace-name"
-                  value={name}
-                  autoFocus
-                  autoComplete="off"
-                  maxLength={LIMITS.workspaceName}
-                  placeholder="e.g. English tutor"
-                  aria-invalid={errors.name ? true : undefined}
-                  aria-describedby={errors.name ? 'workspace-name-error' : undefined}
-                  onChange={(event) => setName(event.target.value)}
-                  className={`${INPUT} ${errors.name ? INPUT_ERROR : INPUT_OK}`}
-                />
-                {errors.name && (
-                  <p id="workspace-name-error" role="alert" className={ERROR}>
-                    {errors.name}
-                  </p>
-                )}
-              </Field>
-
-              <Field id="workspace-path" label="Folder" hint="Where the agent's file tools work.">
-                <div className="flex items-start gap-2">
-                  <input
-                    id="workspace-path"
-                    value={folderPath}
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={LIMITS.folderPath}
-                    placeholder="/Users/you/projects/my-app"
-                    aria-invalid={pathError ? true : undefined}
-                    aria-describedby={
-                      pathError ? 'workspace-path-error workspace-path-hint' : 'workspace-path-hint'
-                    }
-                    onChange={(event) => {
-                      setFolderPath(event.target.value);
-                      setErrors((current) => ({ ...current, path: undefined }));
-                    }}
-                    className={`${INPUT} min-w-0 flex-1 font-mono text-[13px] ${
-                      pathError ? INPUT_ERROR : INPUT_OK
+            {/* Vertical tabs beside the form; a row above it on phones. */}
+            <div
+              role="tablist"
+              aria-label="Workspace settings"
+              aria-orientation="vertical"
+              onKeyDown={moveTab}
+              className="-mx-1 flex shrink-0 gap-1 overflow-x-auto pb-1 md:sticky md:top-0 md:mx-0 md:w-44 md:flex-col md:self-start md:overflow-visible md:pb-0"
+            >
+              {TABS.map((item) => {
+                const isActive = tab === item.id;
+                const hasError = tabWithError(errors) === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    id={`workspace-tab-${item.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls={`workspace-panel-${item.id}`}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => setTab(item.id)}
+                    className={`flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-left text-[13px] transition-colors ${
+                      isActive
+                        ? 'bg-accent-soft font-semibold text-ink'
+                        : 'font-medium text-ink-2 hover:bg-subtle hover:text-ink'
                     }`}
-                  />
-                  <Button
-                    className="mt-2 h-[38px] shrink-0"
-                    onClick={browse}
-                    disabled={isChoosing}
-                    title={isChoosing ? 'Choose a folder in the window that opened' : undefined}
                   >
-                    {isChoosing ? <Spinner size={13} /> : <FolderIcon />}
-                    {isChoosing ? 'Choosing…' : 'Browse…'}
-                  </Button>
-                </div>
-                {pathError && (
-                  <p id="workspace-path-error" role="alert" className={ERROR}>
-                    {pathError}
-                  </p>
-                )}
-                <p
-                  id="workspace-path-hint"
-                  className={isFolderChanged ? 'mt-1.5 text-[13px] text-warn' : HINT}
-                >
-                  {isFolderChanged ? (
-                    'Chats, memories and instructions move to the new folder with it, and the agent works there from now on.'
-                  ) : (
-                    <>
-                      An existing project, or a new folder created for you; other workspaces can use
-                      it too. The agent can read and change anything inside it, asking before each
-                      change. Its chats and memories are kept in{' '}
-                      <span className="font-mono text-[12px]">
-                        .code-ai/{workspaceSlug(name.trim() || 'workspace')}/
-                      </span>{' '}
-                      there, named after the workspace.
-                    </>
-                  )}
-                </p>
-              </Field>
+                    <span
+                      aria-hidden
+                      className={`grid h-6 w-6 place-items-center rounded-lg transition-colors ${
+                        isActive ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink-3'
+                      }`}
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="flex-1">{item.label}</span>
+                    {hasError && (
+                      <span
+                        aria-label="has an error"
+                        className="h-1.5 w-1.5 rounded-full bg-danger"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-              <Field
-                id="workspace-quick-chat-model"
-                label="Quick chat model"
-                hint="The model the quick chat button (bottom right) talks to while this workspace is open."
-              >
-                <select
-                  id="workspace-quick-chat-model"
-                  value={quickChatModelId}
-                  onChange={(event) => setQuickChatModelId(event.target.value)}
-                  className={`${INPUT} ${INPUT_OK} pr-8`}
+            <div className="min-w-0 flex-1">
+              <div {...panelProps('general')}>
+                <Fieldset
+                  legend="Identity"
+                  icon={<FolderIcon size={12} />}
+                  description="Its name, and the folder the agent works in."
                 >
-                  <option value="">
-                    {models.isLoading
-                      ? 'Loading models…'
-                      : `Default model${defaultModel ? ` (${defaultModel.name})` : ''}`}
-                  </option>
-                  <ModelOptions
-                    models={models.data}
-                    category="chat"
-                    selectedId={quickChatModelId}
-                  />
-                  {isQuickChatModelMissing && (
-                    <option value={quickChatModelId}>Deleted model (uses the default)</option>
-                  )}
-                </select>
-              </Field>
+                  <Field
+                    id="workspace-name"
+                    label="Name"
+                    hint="Shown in the sidebar and the switcher."
+                  >
+                    <input
+                      id="workspace-name"
+                      value={name}
+                      autoFocus
+                      autoComplete="off"
+                      maxLength={LIMITS.workspaceName}
+                      placeholder="e.g. English tutor"
+                      aria-invalid={errors.name ? true : undefined}
+                      aria-describedby={errors.name ? 'workspace-name-error' : undefined}
+                      onChange={(event) => setName(event.target.value)}
+                      className={`${FIELD_INPUT} ${errors.name ? INPUT_ERROR : INPUT_OK}`}
+                    />
+                    {errors.name && (
+                      <p id="workspace-name-error" role="alert" className={ERROR}>
+                        {errors.name}
+                      </p>
+                    )}
+                  </Field>
 
-              {isEdit && (
-                <div
-                  className={`${SECTION} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}
-                >
-                  <div>
-                    <h2 className="text-[14px] font-medium text-ink">Delete this workspace</h2>
-                    <p className="mt-0.5 text-[13px] leading-snug text-ink-3">
-                      Removes its chats, memories and instructions. The other files in its folder
-                      stay where they are.
+                  <Field
+                    id="workspace-path"
+                    label="Folder"
+                    hint="Where the agent's file tools work."
+                  >
+                    <div className="flex items-start gap-2">
+                      <input
+                        id="workspace-path"
+                        value={folderPath}
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={LIMITS.folderPath}
+                        placeholder="/Users/you/projects/my-app"
+                        aria-invalid={pathError ? true : undefined}
+                        aria-describedby={
+                          pathError
+                            ? 'workspace-path-error workspace-path-hint'
+                            : 'workspace-path-hint'
+                        }
+                        onChange={(event) => {
+                          setFolderPath(event.target.value);
+                          setErrors((current) => ({ ...current, path: undefined }));
+                        }}
+                        className={`${FIELD_INPUT} min-w-0 flex-1 font-mono text-[13px] ${
+                          pathError ? INPUT_ERROR : INPUT_OK
+                        }`}
+                      />
+                      <Button
+                        className="h-[38px] shrink-0"
+                        onClick={browse}
+                        disabled={isChoosing}
+                        title={isChoosing ? 'Choose a folder in the window that opened' : undefined}
+                      >
+                        {isChoosing ? <Spinner size={13} /> : <FolderPlusIcon />}
+                        {isChoosing ? 'Choosing…' : 'Browse…'}
+                      </Button>
+                    </div>
+                    {pathError && (
+                      <p id="workspace-path-error" role="alert" className={ERROR}>
+                        {pathError}
+                      </p>
+                    )}
+                    <p
+                      id="workspace-path-hint"
+                      className={`mt-2 text-[12px] leading-relaxed ${
+                        isFolderChanged
+                          ? 'rounded-lg border border-warn-line bg-warn-bg px-2.5 py-1.5 text-warn'
+                          : 'text-ink-3'
+                      }`}
+                    >
+                      {isFolderChanged ? (
+                        'Chats, memories and instructions move to the new folder with it, and the agent works there from now on.'
+                      ) : (
+                        <>
+                          An existing project, or a new folder created for you; other workspaces can
+                          use it too. The agent can read and change anything inside it, asking
+                          before each change. Its chats and memories are kept in{' '}
+                          <span className="font-mono text-[12px]">
+                            .code-ai/{workspaceSlug(name.trim() || 'workspace')}/
+                          </span>{' '}
+                          there, named after the workspace.
+                        </>
+                      )}
                     </p>
-                  </div>
-                  <Button
-                    variant="danger-outline"
-                    className="shrink-0 self-start sm:self-auto"
-                    onClick={() => setIsDeleteOpen(true)}
-                    disabled={!loaded || isSaving}
+                  </Field>
+                </Fieldset>
+
+                <Fieldset legend="Quick chat" icon={<ChatIcon size={12} />}>
+                  <Field
+                    id="workspace-quick-chat-model"
+                    label="Model"
+                    hint="The model the quick chat button (bottom right) talks to while this workspace is open."
                   >
-                    <TrashIcon /> Delete workspace
-                  </Button>
-                </div>
-              )}
-            </div>
+                    <select
+                      id="workspace-quick-chat-model"
+                      value={quickChatModelId}
+                      onChange={(event) => setQuickChatModelId(event.target.value)}
+                      className={`${FIELD_INPUT} ${INPUT_OK} pr-8`}
+                    >
+                      <option value="">
+                        {models.isLoading
+                          ? 'Loading models…'
+                          : `Default model${defaultModel ? ` (${defaultModel.name})` : ''}`}
+                      </option>
+                      <ModelOptions
+                        models={models.data}
+                        category="chat"
+                        selectedId={quickChatModelId}
+                      />
+                      {isQuickChatModelMissing && (
+                        <option value={quickChatModelId}>Deleted model (uses the default)</option>
+                      )}
+                    </select>
+                  </Field>
+                </Fieldset>
 
-            <div {...panelProps('agent')}>
-              <Field
-                id="workspace-tools"
-                label="Tools"
-                hint="Turn off what this workspace doesn't need: every message gets smaller. Asking you a question is always on; attachment, skill and MCP tools come when needed."
-              >
-                <div id="workspace-tools">
-                  <ToolGroupSwitches disabled={disabledTools} onChange={setDisabledTools} />
-                </div>
-              </Field>
+                {isEdit && (
+                  <Fieldset legend="Danger zone" icon={<TrashIcon size={12} />}>
+                    <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h2 className="text-[13px] font-semibold text-ink">
+                          Delete this workspace
+                        </h2>
+                        <p className="mt-0.5 text-[12px] leading-snug text-ink-3">
+                          Removes its chats, memories and instructions. The other files in its
+                          folder stay where they are.
+                        </p>
+                      </div>
+                      <Button
+                        variant="danger-outline"
+                        className="shrink-0 self-start sm:self-auto"
+                        onClick={() => setIsDeleteOpen(true)}
+                        disabled={!loaded || isSaving}
+                      >
+                        <TrashIcon /> Delete workspace
+                      </Button>
+                    </div>
+                  </Fieldset>
+                )}
+              </div>
 
-              <Field
-                id="workspace-panel-tabs"
-                label="Tabs beside the chat"
-                hint="Extra tabs next to the chat. Chat and Notes always show."
-              >
-                <div id="workspace-panel-tabs">
-                  <PanelTabSwitches
-                    tabs={[
-                      {
-                        label: 'Terminal',
-                        detail: 'A shell in the workspace folder',
-                        isOn: hasTerminalTab,
-                        onChange: setHasTerminalTab,
-                      },
-                      {
-                        label: 'Git diff',
-                        detail: 'What changed since the last commit',
-                        isOn: hasGitTab,
-                        onChange: setHasGitTab,
-                      },
-                    ]}
-                  />
-                </div>
-              </Field>
-            </div>
+              <div {...panelProps('agent')}>
+                <Fieldset
+                  legend="Tools"
+                  icon={<WrenchIcon size={12} />}
+                  description="Turn off what this workspace doesn't need: every message gets smaller. Asking you a question is always on; attachment, skill and MCP tools come when needed."
+                  aside={
+                    <StatusPill
+                      tone={toolsOn === TOOL_GROUPS.length ? 'success' : 'neutral'}
+                      size="sm"
+                    >
+                      {toolsOn} of {TOOL_GROUPS.length} on
+                    </StatusPill>
+                  }
+                >
+                  <div id="workspace-tools" role="group" aria-label="Tools">
+                    <ToolGroupSwitches disabled={disabledTools} onChange={setDisabledTools} />
+                  </div>
+                </Fieldset>
 
-            <div {...panelProps('voice')}>
-              <div className={SECTION}>
-                <VoiceSettings
-                  value={voice}
-                  onChange={changeVoice}
-                  errors={{
-                    modelId: errors.modelId,
-                    transcriptionModel: errors.transcriptionModel,
-                    language: errors.language,
-                    speechModel: errors.speechModel,
-                    speechVoice: errors.speechVoice,
-                  }}
-                />
+                <Fieldset
+                  legend="Tabs beside the chat"
+                  icon={<PanelIcon size={12} />}
+                  description="Extra tabs next to the chat. Chat and Notes always show."
+                >
+                  <div id="workspace-panel-tabs" role="group" aria-label="Tabs beside the chat">
+                    <PanelTabSwitches
+                      tabs={[
+                        {
+                          label: 'Terminal',
+                          detail: 'A shell in the workspace folder',
+                          icon: <TerminalIcon size={15} />,
+                          isOn: hasTerminalTab,
+                          onChange: setHasTerminalTab,
+                        },
+                        {
+                          label: 'Git diff',
+                          detail: 'What changed since the last commit',
+                          icon: <GitDiffIcon size={15} />,
+                          isOn: hasGitTab,
+                          onChange: setHasGitTab,
+                        },
+                      ]}
+                    />
+                  </div>
+                </Fieldset>
+              </div>
+
+              <div {...panelProps('voice')}>
+                <Fieldset
+                  legend="Voice"
+                  icon={<MicIcon size={12} />}
+                  aside={
+                    <StatusPill tone={voice.isOn ? 'success' : 'neutral'} size="sm">
+                      {voice.isOn ? 'On' : 'Off'}
+                    </StatusPill>
+                  }
+                >
+                  <div className="px-5 py-4">
+                    <VoiceSettings
+                      value={voice}
+                      onChange={changeVoice}
+                      errors={{
+                        modelId: errors.modelId,
+                        transcriptionModel: errors.transcriptionModel,
+                        language: errors.language,
+                        speechModel: errors.speechModel,
+                        speechVoice: errors.speechVoice,
+                      }}
+                    />
+                  </div>
+                </Fieldset>
               </div>
             </div>
-          </div>
-        </form>
+          </form>
+        </>
       )}
 
       <Actions>

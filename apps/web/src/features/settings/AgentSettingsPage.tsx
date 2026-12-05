@@ -50,6 +50,7 @@ import {
   type NavSection,
 } from './AgentSettingsUi';
 import { CONTROL } from './SettingsUi';
+import { HeroCard, StatusPill } from '../../components/ui';
 import { APP_NAME } from '../../lib/brand';
 
 /** The form keeps numbers as typed text, so a half-typed value isn't snapped to a number. */
@@ -401,6 +402,7 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
       <>
         <SectionHeading
           title="Permissions"
+          icon={<ShieldIcon size={16} />}
           description="What the agent may do beyond reading and searching. File tools always stay inside the workspace folder."
         />
         <ChoiceList
@@ -411,7 +413,10 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
           onChange={(mode) => set('approval', mode)}
         />
         {draft.approval === 'auto' && (
-          <p className="mt-3 flex items-start gap-2 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-[12px] leading-snug text-warn">
+          <p
+            role="note"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-l-4 border-warn-line border-l-warn bg-warn-bg px-3.5 py-2.5 text-[12px] leading-snug text-warn"
+          >
             <WarnIcon size={13} className="mt-px shrink-0" />
             Writes files and runs commands without asking. A few catastrophic commands are still
             refused, but commands run with your user&apos;s permissions.
@@ -424,6 +429,7 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
       <>
         <SectionHeading
           title="Planning & review"
+          icon={<BulbIcon size={16} />}
           description="Extra model calls before and after the work. They can make answers steadier, at the cost of time and tokens."
         />
         <div className="flex flex-col gap-4">
@@ -478,6 +484,7 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
       <>
         <SectionHeading
           title="Limits per message"
+          icon={<PulseIcon size={16} />}
           description="Guardrails that stop a single message from running away. The agent stops and tells you when it hits one."
         />
         <div className="panel flex flex-col divide-y divide-line-2">
@@ -509,6 +516,7 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
       <>
         <SectionHeading
           title="Sub-agents"
+          icon={<BrainIcon size={16} />}
           description="Let the agent hand self-contained parts of a task to specialists that work in parallel."
         />
         <div className="flex flex-col gap-3">
@@ -588,8 +596,34 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
     ),
   };
 
+  const chatModel = models.data?.find((m) => m.isDefault && m.category === 'chat');
+  const errorCount = Object.values(errors).filter(Boolean).length;
+
   return (
     <div className="w-full">
+      <HeroCard
+        className="mb-5"
+        icon={<WrenchIcon size={20} />}
+        eyebrow={workspaceName ? `Agent · ${workspaceName}` : 'Agent'}
+        title={chatModel ? chatModel.name : 'No default chat model'}
+        description={`${APPROVALS[draft.approval].title} · ${short('maxSteps')} steps and ${short('maxTotalTokens')} tokens per message`}
+        status={
+          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+            <StatusPill tone={draft.subagents ? 'success' : 'neutral'} size="sm">
+              Sub-agents {draft.subagents ? 'on' : 'off'}
+            </StatusPill>
+            {errorCount > 0 ? (
+              <StatusPill tone="danger" size="sm">
+                {plural(errorCount, 'problem')}
+              </StatusPill>
+            ) : (
+              <StatusPill tone={isDirty ? 'warning' : 'neutral'} size="sm" pulse={isDirty}>
+                {isDirty ? plural(changeCount, 'unsaved change') : 'All saved'}
+              </StatusPill>
+            )}
+          </div>
+        }
+      />
       <form
         id="agent-settings-form"
         noValidate
@@ -650,10 +684,14 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
 function GroupLabel({ children, isChanged }: { children: ReactNode; isChanged: boolean }) {
   return (
     <div className="mb-2 flex items-center gap-1.5">
-      <span className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-3">
+      <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-ink-3">
         {children}
       </span>
-      {isChanged && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Edited" />}
+      {isChanged && (
+        <span className="rounded-full bg-accent-soft px-2 py-px text-[10.5px] font-semibold text-accent-2">
+          Edited
+        </span>
+      )}
     </div>
   );
 }

@@ -17,19 +17,25 @@ export function StatusLine({
   startedAt?: number | null;
 }) {
   return (
-    <div className="flex items-center gap-2.5 px-0.5 text-[13px] text-ink-3" role="status">
+    <div
+      className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-line-2 bg-surface-2 py-1 pl-2.5 pr-3 text-[12.5px] font-medium text-ink-2"
+      role="status"
+    >
       {THINKING.test(text) ? (
         <BulbIcon size={15} className="thinking-glow shrink-0 text-accent" />
       ) : (
         <span aria-hidden className="live-dot" />
       )}
-      {text}
+      <span className="min-w-0 truncate">{text}</span>
       {startedAt !== null && (
         <>
           <span aria-hidden className="text-ink-4">
             ·
           </span>
-          <ElapsedTime startedAt={startedAt} className="text-[12px]" />
+          <ElapsedTime
+            startedAt={startedAt}
+            className="shrink-0 text-[12px] tabular-nums text-ink-3"
+          />
         </>
       )}
     </div>

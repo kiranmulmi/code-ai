@@ -1,6 +1,7 @@
 // Building blocks shared by the settings pages (Agent settings, General).
 import type { ReactNode } from 'react';
 import { InfoTip } from '../../components/InfoTip';
+import { IconTile } from '../../components/ui';
 
 /** An input or select at the end of a setting row. */
 export const CONTROL =
@@ -19,14 +20,16 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="panel">
-      <header className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
+    <section className="panel overflow-hidden">
+      <header className="flex items-start gap-3 border-b border-line-2 px-5 pb-3 pt-4">
+        <IconTile size="sm" tone="soft">
           {icon}
-        </span>
+        </IconTile>
         <div className="min-w-0">
-          <h2 className="text-[14px] font-bold leading-tight text-ink">{title}</h2>
-          <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{description}</p>
+          <h2 className="text-[11.5px] font-bold uppercase leading-tight tracking-[0.1em] text-ink-3">
+            {title}
+          </h2>
+          <p className="mt-1 max-w-[60ch] text-[12.5px] leading-snug text-ink-3">{description}</p>
         </div>
       </header>
       <div className="flex flex-col divide-y divide-line-2">{children}</div>
@@ -57,7 +60,7 @@ export function Row({
 }) {
   const labelClass = 'text-[13px] font-semibold text-ink';
   return (
-    <div className="px-4 py-3">
+    <div className="px-5 py-3.5">
       <div
         className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 ${isWide ? '' : 'sm:flex-nowrap'}`}
       >
@@ -105,7 +108,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5"
+      className="inline-flex gap-0.5 rounded-xl border border-line bg-surface-2 p-0.5"
     >
       {options.map((option) => {
         const isOn = option.value === value;
@@ -117,10 +120,10 @@ export function Segmented<T extends string>({
             aria-checked={isOn}
             title={option.detail}
             onClick={() => onChange(option.value)}
-            className={`h-7 whitespace-nowrap rounded-md px-2.5 text-[12px] font-medium transition-colors ${
+            className={`h-7 whitespace-nowrap rounded-lg px-3 text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-150 ${
               isOn
-                ? 'bg-surface text-ink shadow-[0_0_0_1px_var(--line)]'
-                : 'text-ink-3 hover:text-ink'
+                ? 'bg-surface text-ink shadow-card'
+                : 'text-ink-3 hover:bg-surface/60 hover:text-ink'
             }`}
           >
             {option.title}

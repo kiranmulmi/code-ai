@@ -130,18 +130,30 @@ export function FileEditorTab({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
-        <span
-          className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink-2"
-          title={file.path}
-        >
-          {file.path}
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line-2 bg-surface px-3">
+        <span className="min-w-0 flex-1 truncate font-mono text-[12px]" title={file.path}>
+          {file.path.includes('/') && (
+            <span className="text-ink-3">{file.path.slice(0, file.path.lastIndexOf('/') + 1)}</span>
+          )}
+          <span className="font-semibold text-ink">
+            {file.path.slice(file.path.lastIndexOf('/') + 1)}
+          </span>
         </span>
-        <span
-          className={`shrink-0 text-[12px] ${isDirty ? 'font-medium text-warn' : isSaved ? 'text-success' : 'text-ink-3'}`}
-        >
-          {isSaving ? 'Saving…' : isDirty ? '● Unsaved changes' : isSaved ? 'Saved' : ''}
-        </span>
+        {(isSaving || isDirty || isSaved) && (
+          <span
+            aria-live="polite"
+            className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11.5px] font-semibold ${
+              isSaving
+                ? 'border-line bg-surface-2 text-ink-3'
+                : isDirty
+                  ? 'border-warn-line bg-warn-bg text-warn'
+                  : 'border-success-line bg-success-bg text-success'
+            }`}
+          >
+            {!isSaving && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
+            {isSaving ? 'Saving…' : isDirty ? 'Unsaved' : 'Saved'}
+          </span>
+        )}
         <button
           type="button"
           onClick={toggleWrap}

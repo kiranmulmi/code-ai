@@ -1,5 +1,6 @@
 import type { CommandFiles } from '@app/shared';
 import { hostOf, inlineArgs, parseArgs, shorten } from '../../lib/format';
+import { displayName } from '../../components/ui';
 
 /** The plan panel shows these; in the chat they would only repeat it. */
 export const PLAN_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -57,8 +58,8 @@ export function addedStepCount(args: string): number {
 
 /** A specialist's name as a title: "security-auditor" -> "Security auditor". */
 export function specialistTitle(name: string): string {
-  const words = name.replace(/-/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Sub-agent';
+  // The shared identity helper, so a specialist reads the same here as on the Agents page.
+  return displayName(name, 'Sub-agent');
 }
 
 /** delegate_task: which specialist it went to and its label (the args as the model sent them). */

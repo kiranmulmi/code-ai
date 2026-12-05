@@ -1,20 +1,8 @@
-import type { ReactNode } from 'react';
+import { Chip, ChipList, SectionLabel, Surface } from '../../components/ui';
 import { plural } from '../../lib/format';
-import { InfoIcon } from '../../lib/icons';
+import { ClockIcon, InfoIcon } from '../../lib/icons';
 import type { RequestNode } from './agentTree';
 import { agentSpan, fraction, shortDuration, type Span, type TimelineTimes } from './timelineTimes';
-
-function Chip({ tone = 'grey', children }: { tone?: 'grey' | 'red'; children: ReactNode }) {
-  return (
-    <span
-      className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium tabular-nums ${
-        tone === 'red' ? 'bg-danger-bg text-danger' : 'bg-surface-2 text-ink-2'
-      }`}
-    >
-      {children}
-    </span>
-  );
-}
 
 function Segment({ span, total, className }: { span: Span; total: Span; className: string }) {
   const left = fraction(span.start, total);
@@ -55,8 +43,11 @@ function Overview({
     })),
   ];
   return (
-    <div className="mt-4 border-t border-line-2 pt-3" aria-hidden>
-      <div className="space-y-1.5">
+    <div className="mt-4 border-t border-line-2 pt-3">
+      <SectionLabel as="h3" icon={<ClockIcon size={12} />}>
+        Where the time went
+      </SectionLabel>
+      <div className="space-y-1.5" aria-hidden>
         {lanes.map((lane) => (
           <div key={lane.key} className="flex items-center gap-3">
             <span className="w-14 shrink-0 text-[11px] font-medium text-ink-3">{lane.label}</span>
@@ -79,7 +70,10 @@ function Overview({
           </div>
         ))}
       </div>
-      <div className="mt-1 flex justify-between pl-[68px] text-[10.5px] tabular-nums text-ink-4">
+      <div
+        aria-hidden
+        className="mt-1 flex justify-between pl-[68px] text-[10.5px] tabular-nums text-ink-4"
+      >
         <span>0s</span>
         <span>{shortDuration(total.end - total.start)}</span>
       </div>
@@ -102,22 +96,42 @@ export function TimelineSummary({
     times.origin !== null && times.end !== null ? { start: times.origin, end: times.end } : null;
   const durationMs = request.durationMs ?? (total ? total.end - total.start : null);
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4 shadow-card">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-4">Request</p>
+    <Surface as="section" padding="md" aria-label="Request summary">
+      <SectionLabel as="h3" className="!mb-1.5">
+        Request
+      </SectionLabel>
       <p
-        className="mt-1 line-clamp-2 break-words text-[14px] font-medium leading-snug text-ink"
+        className="line-clamp-2 break-words text-[14px] font-medium leading-snug text-ink"
         title={request.prompt}
       >
         {request.prompt || 'No prompt recorded'}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {durationMs !== null && <Chip>{shortDuration(durationMs)}</Chip>}
-        <Chip>{plural(counts.agents, 'sub-agent')}</Chip>
-        {request.waves.length > 0 && <Chip>{plural(request.waves.length, 'wave')}</Chip>}
-        <Chip>{plural(counts.tools, 'tool call')}</Chip>
-        {counts.failed > 0 && <Chip tone="red">{counts.failed} failed</Chip>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <ChipList label="Run totals">
+          {durationMs !== null && (
+            <Chip as="li" variant="muted" size="sm" icon={<ClockIcon size={11} />}>
+              {shortDuration(durationMs)}
+            </Chip>
+          )}
+          <Chip as="li" variant="tinted" size="sm">
+            {plural(counts.agents, 'sub-agent')}
+          </Chip>
+          {request.waves.length > 0 && (
+            <Chip as="li" variant="muted" size="sm">
+              {plural(request.waves.length, 'wave')}
+            </Chip>
+          )}
+          <Chip as="li" variant="muted" size="sm">
+            {plural(counts.tools, 'tool call')}
+          </Chip>
+          {counts.failed > 0 && (
+            <Chip as="li" variant="danger" size="sm">
+              {counts.failed} failed
+            </Chip>
+          )}
+        </ChipList>
         {request.meta && (
-          <span className="ml-1 text-[12px] tabular-nums text-ink-3">{request.meta}</span>
+          <span className="text-[12px] tabular-nums text-ink-3">{request.meta}</span>
         )}
       </div>
       {total ? (
@@ -128,6 +142,6 @@ export function TimelineSummary({
           Older chat: no timings were recorded, so steps are shown in order without durations.
         </p>
       )}
-    </section>
+    </Surface>
   );
 }

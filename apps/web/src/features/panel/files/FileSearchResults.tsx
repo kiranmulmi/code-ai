@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { FileSearchResult } from '@app/shared';
 import { Spinner } from '../../../components/Spinner';
+import { EmptyState, SectionLabel } from '../../../components/ui';
 import { plural } from '../../../lib/format';
 import { FileTintIcon } from '../../../lib/icons';
 import { fileTint } from './fileTint';
@@ -30,8 +31,9 @@ function splitPath(path: string) {
   return { folder: slash >= 0 ? path.slice(0, slash + 1) : '', name: path.slice(slash + 1) };
 }
 
+/** A result row: hover and keyboard focus tint it and light an accent edge on the left. */
 const ROW =
-  'flex w-full items-center gap-2 px-4 text-left font-mono text-[12.5px] transition-colors hover:bg-accent-soft disabled:cursor-wait';
+  'relative flex w-full items-center gap-2 px-3 text-left font-mono text-[12.5px] transition-colors duration-150 before:absolute before:inset-y-0.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-transparent before:transition-colors hover:bg-accent-bg hover:before:bg-accent focus-visible:bg-accent-bg focus-visible:outline-none focus-visible:before:bg-accent disabled:cursor-wait';
 
 /**
  * The Files panel's search results: matching files (Name), or matching lines grouped by file
@@ -52,10 +54,19 @@ export function FileSearchResults({
   opening: string | null;
   onOpen: (path: string, line?: number) => void;
 }) {
-  if (error) return <p className="px-4 py-4 text-[13px] text-danger">{error}</p>;
+  if (error) {
+    return (
+      <p
+        role="alert"
+        className="m-2.5 rounded-lg border border-l-[3px] border-line border-l-danger-line bg-danger-bg px-3 py-2 text-[12.5px] text-danger"
+      >
+        {error}
+      </p>
+    );
+  }
   if (!result) {
     return (
-      <p className="flex items-center gap-2 px-4 py-4 text-[13px] text-ink-3">
+      <p className="flex items-center gap-2 px-3 py-3 text-[12.5px] text-ink-3">
         <Spinner size={12} /> Searching…
       </p>
     );
@@ -73,18 +84,36 @@ export function FileSearchResults({
 
   return (
     <div className={`pb-2 transition-opacity ${isSearching ? 'opacity-60' : ''}`}>
-      <p className="px-4 pb-1 pt-2.5 text-[11.5px] text-ink-3">
-        {isEmpty ? (
-          <>
-            No {result.mode === 'names' ? 'file names' : 'files'} contain “{result.query}”.
-          </>
-        ) : (
-          <>
-            {count}
-            {result.isTruncated && ' · showing the first ones, narrow the search to see more'}
-          </>
-        )}
-      </p>
+      {isEmpty ? (
+        <EmptyState
+          compact
+          align="center"
+          title="No results"
+          text={
+            <>
+              No {result.mode === 'names' ? 'file names' : 'files'} contain “{result.query}”.
+            </>
+          }
+          className="m-3 !px-4 !py-8"
+        />
+      ) : (
+        <SectionLabel
+          as="h3"
+          className="!mb-0.5 px-3 pt-2.5"
+          aside={
+            result.isTruncated ? (
+              <span
+                className="truncate text-[11px] text-ink-3"
+                title="Narrow the search to see more"
+              >
+                first results only
+              </span>
+            ) : undefined
+          }
+        >
+          <span aria-live="polite">{count}</span>
+        </SectionLabel>
+      )}
 
       {result.mode === 'names'
         ? result.paths.map((path) => {
@@ -113,10 +142,13 @@ export function FileSearchResults({
               </button>
             );
           })
-        : result.files.map((file) => {
+        : result.files.map((file, index) => {
             const { folder, name } = splitPath(file.path);
             return (
-              <div key={file.path} className="mt-1">
+              <div
+                key={file.path}
+                className={`mt-1 ${index > 0 ? 'border-t border-line-2 pt-1' : ''}`}
+              >
                 <button
                   type="button"
                   title={file.path}
@@ -133,7 +165,7 @@ export function FileSearchResults({
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 rounded-full bg-subtle px-1.5 text-[11px] tabular-nums text-ink-3">
+                  <span className="shrink-0 rounded-full border border-line bg-surface-2 px-1.5 font-sans text-[10.5px] font-semibold tabular-nums text-ink-3">
                     {file.lines.length + file.moreLines}
                   </span>
                 </button>
@@ -143,7 +175,7 @@ export function FileSearchResults({
                     type="button"
                     disabled={opening === file.path}
                     onClick={() => onOpen(file.path, hit.line)}
-                    className={`${ROW} items-baseline py-[3px] pl-[38px] text-[12px]`}
+                    className={`${ROW} items-baseline py-[3px] pl-[30px] text-[12px]`}
                   >
                     <span className="w-8 shrink-0 text-right text-[11px] tabular-nums text-ink-4">
                       {hit.line}
@@ -154,7 +186,7 @@ export function FileSearchResults({
                   </button>
                 ))}
                 {file.moreLines > 0 && (
-                  <p className="py-[3px] pl-[80px] text-[11.5px] text-ink-3">
+                  <p className="py-[3px] pl-[72px] text-[11.5px] italic text-ink-3">
                     and {plural(file.moreLines, 'more line')}
                   </p>
                 )}

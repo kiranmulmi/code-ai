@@ -69,10 +69,10 @@ export function ComposerMenu({
           event.stopPropagation();
           setIsOpen(!isOpen);
         }}
-        className={`flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
           isOpen
-            ? 'border-accent-bg bg-accent-soft text-accent-2'
-            : 'border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink'
+            ? 'border-accent-soft bg-accent-bg text-accent-2'
+            : 'border-line bg-surface-2 text-ink-2 hover:border-line-strong hover:text-ink'
         }`}
       >
         {icon}
@@ -89,7 +89,7 @@ export function ComposerMenu({
           aria-label={menuLabel}
           onKeyDown={onMenuKeyDown}
           onClick={(event) => event.stopPropagation()}
-          className={`absolute bottom-[calc(100%+6px)] left-0 z-30 max-h-[50vh] origin-bottom-left animate-menu-up ${menuWidth} overflow-y-auto rounded-xl border border-line bg-surface py-1.5 shadow-float`}
+          className={`absolute bottom-[calc(100%+6px)] left-0 z-30 max-h-[50vh] origin-bottom-left animate-menu-up ${menuWidth} overflow-y-auto rounded-2xl border border-line bg-surface py-1.5 shadow-float`}
         >
           {showHeading && <div className="eyebrow px-3.5 pb-1.5 pt-1">{menuLabel}</div>}
           {children(close)}

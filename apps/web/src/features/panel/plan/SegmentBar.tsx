@@ -29,7 +29,7 @@ export function SegmentBar({ steps }: { steps: PlanStep[] }) {
       aria-valuemax={steps.length}
       aria-valuenow={done}
       aria-valuetext={`${done} of ${steps.length} steps done`}
-      className="relative h-1 w-full overflow-hidden rounded-full bg-line"
+      className="relative h-1.5 w-full overflow-hidden rounded-full bg-surface-2 ring-1 ring-inset ring-line-2"
     >
       {/* The fill: everything finished so far. */}
       <span

@@ -1,5 +1,6 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { Spinner } from '../../components/Spinner';
+import { tintGradient } from '../../components/ui';
 import { plural } from '../../lib/format';
 import {
   AlertCircleIcon,
@@ -13,14 +14,7 @@ import {
   WrenchIcon,
 } from '../../lib/icons';
 import type { AgentNode, PlanView, TreeStep } from './agentTree';
-import {
-  AgentAvatar,
-  AgentBotTile,
-  STATUS_META,
-  StatusBadge,
-  StatusPill,
-  specialistStyle,
-} from './agentStyle';
+import { AgentAvatar, AgentBotTile, STATUS_META, StatusPill, specialistStyle } from './agentStyle';
 
 const MAX_PLAN_STEPS = 6;
 const MAX_EXPANDED_STEPS = 6;
@@ -278,10 +272,6 @@ function SubAgentCard({ agent, now, isSelected, isExpanded, onSelect, onToggleEx
   const role = roleOf(style.label);
   const task = agent.task.trim() || agent.name;
   const hasSteps = agent.steps.length > 0;
-  // The avatar badge already shows done (tick), failed (cross) and stopped (dash) on its own, and
-  // running is clear from the badge dot, progress bar and live activity line; the pill stays only
-  // for queued and waiting, so the role title gets more room.
-  const showPill = isQueued || agent.status === 'waiting';
 
   const progress = Math.max(0, Math.min(1, agent.progress));
   const elapsed = spanMs(agent.startedAt, agent.finishedAt, now);
@@ -329,45 +319,39 @@ function SubAgentCard({ agent, now, isSelected, isExpanded, onSelect, onToggleEx
         {/* Identity */}
         <div
           className="relative flex items-center gap-3 border-b border-line-2 px-3.5 pb-3 pt-3.5"
-          style={{
-            background: `linear-gradient(135deg, color-mix(in srgb, ${style.color} 20%, transparent) 0%, ${style.soft} 45%, transparent 100%)`,
-          }}
+          style={{ backgroundImage: tintGradient(style.color, 12, 72) }}
         >
-          <span className="relative flex shrink-0">
-            <AgentBotTile specialist={agent.specialist} size={40} isActive={isActive} />
-            <StatusBadge status={agent.status} size={15} />
-          </span>
+          <AgentBotTile specialist={agent.specialist} size={40} isActive={isActive} />
           <div className="min-w-0 flex-1">
             <p
-              className="truncate text-[11px] font-bold uppercase tracking-[0.08em]"
-              style={{ color: isFailed ? 'var(--danger)' : style.color }}
+              className="truncate text-[14px] font-extrabold leading-tight tracking-tight text-ink"
+              title={style.label}
             >
-              {role}
+              {style.label}
             </p>
-            <p className="mt-0.5 text-[10.5px] font-medium text-ink-3">
-              Sub-agent{agent.wave >= 0 ? ` · step ${agent.wave + 1}` : ''}
+            <p className="mt-0.5 truncate font-mono text-[10.5px] font-medium text-ink-3">
+              {agent.specialist}
+              {agent.wave >= 0 ? ` · wave ${agent.wave + 1}` : ''}
             </p>
           </div>
-          {(showPill || hasSteps) && (
-            <div className="flex shrink-0 items-center gap-1">
-              {showPill && <StatusPill status={agent.status} />}
-              {hasSteps && (
-                <button
-                  type="button"
-                  onClick={handleToggle}
-                  aria-expanded={isExpanded}
-                  aria-label={isExpanded ? 'Hide step details' : 'Show step details'}
-                  title={isExpanded ? 'Hide step details' : 'Show step details'}
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                >
-                  <ChevronDownIcon
-                    size={12}
-                    className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-                  />
-                </button>
-              )}
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            <StatusPill status={agent.status} />
+            {hasSteps && (
+              <button
+                type="button"
+                onClick={handleToggle}
+                aria-expanded={isExpanded}
+                aria-label={isExpanded ? 'Hide step details' : 'Show step details'}
+                title={isExpanded ? 'Hide step details' : 'Show step details'}
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <ChevronDownIcon
+                  size={12}
+                  className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
+          </div>
 
           {/* Progress along the header's bottom edge (only while it works) */}
           {isRunning && (
@@ -501,27 +485,26 @@ function MainAgentCard({
         } ${isQueued ? 'opacity-70' : ''} ${isStopped ? 'opacity-80 saturate-50' : ''}`}
       >
         <div
-          aria-hidden="true"
-          className="h-[3px] w-full"
-          style={{ background: isFailed ? 'var(--danger)' : style.color }}
-        />
-        <div className="p-4">
-          {/* Header */}
-          <div className="flex items-start gap-2.5">
-            <span className="relative flex shrink-0">
-              <AgentAvatar specialist={agent.specialist} size={36} isActive={isActive} />
-              <StatusBadge status={agent.status} size={16} />
-            </span>
+          className="p-4"
+          style={{
+            backgroundImage: tintGradient(isFailed ? 'var(--danger)' : 'var(--accent)', 10, 90),
+          }}
+        >
+          {/* Header: the lead, like the lead card on the Agents page */}
+          <div className="flex items-start gap-3">
+            <AgentAvatar specialist={agent.specialist} size={44} isActive={isActive} />
             <div className="min-w-0 flex-1">
+              <p className="eyebrow">Main agent</p>
               <p
-                className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-ink"
+                className="mt-0.5 line-clamp-2 break-words text-[16px] font-extrabold leading-snug tracking-tight text-ink"
                 title={agent.name}
               >
                 {agent.name}
               </p>
             </div>
-            {hasSteps && (
-              <div className="flex shrink-0 items-center">
+            <div className="flex shrink-0 items-center gap-1">
+              <StatusPill status={agent.status} />
+              {hasSteps && (
                 <button
                   type="button"
                   onClick={handleToggle}
@@ -535,8 +518,8 @@ function MainAgentCard({
                     className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
                   />
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* The request */}

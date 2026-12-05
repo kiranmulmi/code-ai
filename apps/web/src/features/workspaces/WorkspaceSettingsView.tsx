@@ -12,7 +12,7 @@ export function WorkspaceSettingsView({
   return (
     <PageHeaderProvider>
       <div className="h-full overflow-y-auto">
-        <div className="mx-auto w-full max-w-[960px] px-4 pt-6 sm:px-8 sm:pt-8">
+        <div className="mx-auto w-full max-w-[960px] px-4 pb-2 pt-5 sm:px-8 sm:pt-7">
           <WorkspaceFormPage key={workspaceId} embed={{ workspaceId, onDirtyChange }} />
         </div>
       </div>

@@ -7,6 +7,7 @@ import { useToast } from '../../../lib/toast';
 import type { AsyncResource } from '../../../lib/useAsync';
 import { useNow } from '../../../lib/useNow';
 import { useStoredState } from '../../../lib/useStoredState';
+import { EmptyState } from '../../../components/ui';
 import { PanelMessage } from '../PanelMessage';
 import { deleteNote } from './api';
 import { NoteEditor, type NoteEditorControls } from './NoteEditor';
@@ -290,7 +291,7 @@ export function NotesPanel({
         <div className="flex min-h-0 flex-1">
           {showsList && (
             <div
-              className={`min-h-0 shrink-0 ${
+              className={`min-h-0 shrink-0 bg-subtle ${
                 mode === 'wide' ? 'w-[260px] border-r border-line-2' : 'w-full'
               }`}
             >
@@ -325,12 +326,14 @@ export function NotesPanel({
                   onRemoved={onRemoved}
                 />
               ) : (
-                <div className="grid h-full place-items-center p-6 text-center">
-                  <div className="flex flex-col items-center gap-2 text-ink-3">
-                    <NoteIcon size={28} className="text-ink-4" />
-                    <p className="text-[13px] font-medium">No note selected</p>
-                    <p className="text-[12px]">Start one with the new note button above.</p>
-                  </div>
+                <div className="grid h-full place-items-center p-4">
+                  <EmptyState
+                    align="center"
+                    icon={<NoteIcon size={20} />}
+                    title="No note selected"
+                    text="Pick one from the list, or start one with the new note button above."
+                    className="w-full max-w-[360px]"
+                  />
                 </div>
               )}
             </div>

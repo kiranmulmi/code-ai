@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import type { PlanStep, StepStatus } from '@app/shared';
+import { StatusPill as KitStatusPill } from '../../../components/ui';
 import { CheckIcon, CrossIcon, DashIcon } from '../../../lib/icons';
 import { ActivityLine } from './ActivityLine';
 import { STATUS_LABEL } from './planState';
@@ -86,14 +87,16 @@ export function PlanStepRow({
         onClick={onToggle}
         aria-expanded={isExpanded}
         title={isExpanded ? undefined : 'Click to show the full step'}
-        className={`flex min-w-0 flex-col gap-0.5 text-left ${
-          isActive ? '-ml-1 -mt-1.5 border-l-2 border-accent bg-accent-soft px-2.5 py-2' : 'pt-0.5'
+        className={`flex min-w-0 flex-col gap-1 rounded-lg text-left transition-colors duration-150 ${
+          isActive
+            ? '-ml-1 -mt-1.5 border border-l-[3px] border-accent-soft border-l-accent bg-accent-bg px-2.5 py-2'
+            : 'pt-0.5 hover:text-ink'
         }`}
       >
         {isActive && (
-          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-accent">
+          <KitStatusPill tone="accent" size="sm" pulse className="self-start">
             In progress
-          </span>
+          </KitStatusPill>
         )}
         <span
           className={`text-[12px] leading-[1.45] ${textClamp} ${
@@ -102,6 +105,15 @@ export function PlanStepRow({
         >
           {step.text}
         </span>
+        {(step.status === 'failed' || step.status === 'skipped') && !isActive && (
+          <KitStatusPill
+            tone={step.status === 'failed' ? 'danger' : 'neutral'}
+            size="sm"
+            className="self-start"
+          >
+            {STATUS_LABEL[step.status]}
+          </KitStatusPill>
+        )}
         {step.note && (
           <span
             className={`max-w-full self-start text-[11.5px] leading-snug [overflow-wrap:anywhere] ${

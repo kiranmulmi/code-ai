@@ -125,10 +125,7 @@ export function TimelineAgentCard({
             {agent.name}
           </h4>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] tabular-nums text-ink-3">
-            <span
-              className="inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold"
-              style={{ background: style.soft, color: style.color }}
-            >
+            <span className="font-semibold" style={{ color: style.color }}>
               {style.label}
             </span>
             <StatusPill status={agent.status} />

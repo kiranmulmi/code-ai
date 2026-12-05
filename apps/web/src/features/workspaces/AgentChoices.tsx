@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   mcpTransportOf,
   TOOL_GROUPS,
@@ -6,13 +7,58 @@ import {
   type ToolGroup,
 } from '@app/shared';
 import { Switch } from '../../components/Switch';
-import { EditIcon } from '../../lib/icons';
+import { IconTile } from '../../components/ui';
+import { BrainIcon, EditIcon, FileIcon, FlagIcon, GlobeIcon, TerminalIcon } from '../../lib/icons';
 
 const TRANSPORT_LABEL = { stdio: 'Local', http: 'HTTP', sse: 'SSE' } as const;
 
-const LIST = 'mt-2 divide-y divide-line-2 overflow-hidden rounded-xl border border-line bg-surface';
+/** Each tool group's face in its toggle row. */
+const TOOL_GROUP_ICONS: Record<ToolGroup, ReactNode> = {
+  files: <FileIcon size={15} />,
+  commands: <TerminalIcon size={15} />,
+  web: <GlobeIcon size={15} />,
+  memory: <BrainIcon size={15} />,
+  plans: <FlagIcon size={15} />,
+};
 
-/** One switch per tool group; on unless turned off. */
+/**
+ * A ToggleRow-style row with an icon tile: the tile is soft accent while on and muted while
+ * off, and the label dims, so the state never rests on the switch alone.
+ */
+function IconToggleRow({
+  icon,
+  label,
+  detail,
+  isOn,
+  control,
+}: {
+  icon: ReactNode;
+  label: string;
+  detail: string;
+  isOn: boolean;
+  control: ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3 px-5 py-3 transition-colors">
+      <IconTile size="sm" tone={isOn ? 'soft' : 'muted'} className="transition-colors">
+        {icon}
+      </IconTile>
+      <div className="min-w-0 flex-1">
+        <p
+          className={`text-[13px] font-semibold transition-colors ${isOn ? 'text-ink' : 'text-ink-3'}`}
+        >
+          {label}
+        </p>
+        <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{detail}</p>
+      </div>
+      <div className="shrink-0">{control}</div>
+    </li>
+  );
+}
+
+const ROWS = 'divide-y divide-line-2';
+
+/** One toggle row per tool group; on unless turned off. Sits in a Fieldset (rows only). */
 export function ToolGroupSwitches({
   disabled,
   onChange,
@@ -21,65 +67,68 @@ export function ToolGroupSwitches({
   onChange: (disabled: ToolGroup[]) => void;
 }) {
   return (
-    <ul className={LIST}>
+    <ul className={ROWS}>
       {TOOL_GROUPS.map((group) => {
         const isOn = !disabled.includes(group);
         const { label, detail } = TOOL_GROUP_LABELS[group];
         return (
-          <li key={group} className="flex items-center gap-3 px-3.5 py-2.5">
-            <div className="min-w-0 flex-1">
-              <div className={`text-[13.5px] font-medium ${isOn ? 'text-ink' : 'text-ink-3'}`}>
-                {label}
-              </div>
-              <div className="text-[12.5px] leading-snug text-ink-3">{detail}</div>
-            </div>
-            <Switch
-              isOn={isOn}
-              label={`${label} tools`}
-              title={isOn ? `Turn off the ${label} tools` : `Turn on the ${label} tools`}
-              onChange={(next) =>
-                onChange(
-                  next
-                    ? disabled.filter((item) => item !== group)
-                    : TOOL_GROUPS.filter((item) => item === group || disabled.includes(item)),
-                )
-              }
-            />
-          </li>
+          <IconToggleRow
+            key={group}
+            icon={TOOL_GROUP_ICONS[group]}
+            label={label}
+            detail={detail}
+            isOn={isOn}
+            control={
+              <Switch
+                isOn={isOn}
+                label={`${label} tools`}
+                title={isOn ? `Turn off the ${label} tools` : `Turn on the ${label} tools`}
+                onChange={(next) =>
+                  onChange(
+                    next
+                      ? disabled.filter((item) => item !== group)
+                      : TOOL_GROUPS.filter((item) => item === group || disabled.includes(item)),
+                  )
+                }
+              />
+            }
+          />
         );
       })}
     </ul>
   );
 }
 
-/** One switch per optional side panel tab, in the same list style as the tool switches. */
+/** One toggle row per optional side panel tab, in the same style as the tool rows. */
 export function PanelTabSwitches({
   tabs,
 }: {
   tabs: ReadonlyArray<{
     label: string;
     detail: string;
+    icon?: ReactNode;
     isOn: boolean;
     onChange: (isOn: boolean) => void;
   }>;
 }) {
   return (
-    <ul className={LIST}>
-      {tabs.map(({ label, detail, isOn, onChange }) => (
-        <li key={label} className="flex items-center gap-3 px-3.5 py-2.5">
-          <div className="min-w-0 flex-1">
-            <div className={`text-[13.5px] font-medium ${isOn ? 'text-ink' : 'text-ink-3'}`}>
-              {label}
-            </div>
-            <div className="text-[12.5px] leading-snug text-ink-3">{detail}</div>
-          </div>
-          <Switch
-            isOn={isOn}
-            label={`${label} tab`}
-            title={isOn ? `Hide the ${label} tab` : `Show the ${label} tab`}
-            onChange={onChange}
-          />
-        </li>
+    <ul className={ROWS}>
+      {tabs.map(({ label, detail, icon, isOn, onChange }) => (
+        <IconToggleRow
+          key={label}
+          icon={icon ?? <TerminalIcon size={15} />}
+          label={label}
+          detail={detail}
+          isOn={isOn}
+          control={
+            <Switch
+              isOn={isOn}
+              label={`${label} tab`}
+              title={isOn ? `Hide the ${label} tab` : `Show the ${label} tab`}
+              onChange={onChange}
+            />
+          }
+        />
       ))}
     </ul>
   );

@@ -21,7 +21,7 @@ export function SettingsTabs() {
   if (useContext(SideTabsContext)) return null;
 
   return (
-    <nav aria-label="Settings" className="mb-5 flex gap-1 border-b border-line">
+    <nav aria-label="Settings" className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map((tab) => (
         <NavLink
           key={tab.to}
@@ -29,13 +29,14 @@ export function SettingsTabs() {
           end
           state={from ? { from } : undefined}
           className={({ isActive }) =>
-            `-mb-px border-b-2 px-3 pb-2.5 pt-1 text-[13px] font-medium transition-colors ${
+            `relative -mb-px inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] font-semibold transition-[color,border-color] duration-150 ${
               isActive
                 ? 'border-accent text-ink'
                 : 'border-transparent text-ink-3 hover:border-line-strong hover:text-ink'
             }`
           }
         >
+          <span aria-hidden>{tab.icon}</span>
           {tab.label}
         </NavLink>
       ))}
@@ -56,7 +57,7 @@ export function SettingsSideTabs({ children }: { children: ReactNode }) {
     <div className="flex min-h-full flex-col gap-3 md:flex-row md:gap-4">
       <nav
         aria-label="Settings"
-        className="-mx-1 flex shrink-0 gap-1 overflow-x-auto border-b border-line pb-2 md:mx-0 md:w-40 md:flex-col md:gap-0.5 md:overflow-visible md:border-b-0 md:border-r md:pb-0 md:pr-3"
+        className="-mx-1 flex shrink-0 gap-1 overflow-x-auto border-b border-line px-1 md:mx-0 md:w-44 md:flex-col md:gap-0.5 md:overflow-visible md:border-b-0 md:border-r md:border-line-2 md:px-0 md:pr-3"
       >
         {TABS.map((tab) => (
           <NavLink
@@ -64,16 +65,21 @@ export function SettingsSideTabs({ children }: { children: ReactNode }) {
             to={tab.to}
             state={from ? { from } : undefined}
             className={({ isActive }) =>
-              `flex h-7 shrink-0 items-center gap-2 rounded-lg px-2 text-[12.5px] font-medium transition-colors ${
-                isActive ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-subtle hover:text-ink'
+              `group -mb-px flex h-9 shrink-0 items-center gap-2 border-b-2 px-2.5 text-[12.5px] transition-colors duration-150 md:mb-0 md:rounded-r-lg md:border-b-0 md:border-l-2 ${
+                isActive
+                  ? 'border-accent font-bold text-ink md:bg-accent-soft'
+                  : 'border-transparent font-semibold text-ink-2 hover:border-line-strong hover:text-ink md:hover:bg-subtle'
               }`
             }
           >
             {({ isActive }) => (
               <>
                 <span
-                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-md transition-[background-color,color,transform] duration-200 ${
-                    isActive ? 'scale-105 bg-accent text-on-accent' : 'bg-accent-soft text-accent-2'
+                  aria-hidden
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors duration-150 ${
+                    isActive
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-surface-2 text-ink-3 group-hover:text-ink'
                   }`}
                 >
                   {tab.icon}

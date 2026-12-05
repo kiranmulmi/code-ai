@@ -4,14 +4,15 @@ import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { Spinner } from '../../components/Spinner';
 import { ChevronDownIcon, QuestionIcon, SendIcon } from '../../lib/icons';
+import { IconTile, StatusPill } from '../../components/ui';
 import type { OpenQuestion } from './conversation';
 
 const NUMBER_TILE =
-  'grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md border border-line bg-surface text-[10.5px] font-medium text-ink-2';
+  'grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-line bg-surface text-[11px] font-bold tabular-nums text-ink-2';
 
 const rowClass = (isActive: boolean) =>
-  `rounded-lg border transition-colors ${
-    isActive ? 'border-accent-bg bg-accent-soft' : 'border-transparent hover:bg-subtle'
+  `rounded-xl border transition-colors ${
+    isActive ? 'border-accent-bg bg-accent-soft' : 'border-line-2 bg-surface hover:bg-subtle'
   }`;
 
 /**
@@ -86,7 +87,7 @@ export function QuestionPrompt({
         aria-label="The agent asks you"
         className="mx-auto w-full max-w-[1000px] px-4 pt-2 sm:px-6"
       >
-        <div className="panel flex animate-menu-up items-center gap-2 rounded-l-none border-l-[3px] border-l-accent py-1 pl-3 pr-1.5 shadow-float">
+        <div className="panel flex animate-menu-up items-center gap-2 py-1.5 pl-1.5 pr-1.5 shadow-float">
           <button
             type="button"
             onClick={() => setIsMinimized(false)}
@@ -94,7 +95,9 @@ export function QuestionPrompt({
             title={question.question}
             className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left outline-none"
           >
-            <QuestionIcon size={14} className="shrink-0 text-accent" />
+            <IconTile size="sm" tone="solid">
+              <QuestionIcon size={13} />
+            </IconTile>
             <span className="shrink-0 text-[12.5px] font-bold text-ink">Question</span>
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-2">
               {question.question}
@@ -125,13 +128,23 @@ export function QuestionPrompt({
       onKeyDown={onKeyDown}
       className="mx-auto w-full max-w-[1000px] px-4 pt-2 sm:px-6"
     >
-      <div className="panel flex max-h-[45vh] animate-rise flex-col gap-2 rounded-l-none border-l-[3px] border-l-accent px-3 py-2.5 shadow-float">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2">
-            <QuestionIcon size={14} className="mt-0.5 shrink-0 text-accent" />
-            <p className="min-w-0 whitespace-pre-wrap break-words text-[13.5px] font-medium text-ink">
-              {question.question}
-            </p>
+      <div className="panel flex max-h-[45vh] animate-rise flex-col gap-2.5 p-3.5 shadow-float">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <IconTile size="md" tone="solid">
+              <QuestionIcon size={16} />
+            </IconTile>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="eyebrow">The agent asks</p>
+                <StatusPill tone="accent" size="sm" pulse={!isSending}>
+                  {isSending ? 'Sending…' : 'Waiting for you'}
+                </StatusPill>
+              </div>
+              <p className="min-w-0 whitespace-pre-wrap break-words text-[15px] font-bold leading-snug tracking-tight text-ink">
+                {question.question}
+              </p>
+            </div>
           </div>
           <div className="-my-0.5 flex shrink-0 items-center gap-0.5">
             <Button
@@ -154,7 +167,7 @@ export function QuestionPrompt({
           </div>
         </div>
 
-        <ul className="-mx-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-0.5">
+        <ul className="-mx-0.5 flex min-h-0 flex-col gap-1 overflow-y-auto px-0.5">
           {options.map((option, i) => (
             <li key={option.label}>
               <button
@@ -165,13 +178,17 @@ export function QuestionPrompt({
                 disabled={isSending}
                 onFocus={() => setActive(i)}
                 onClick={() => answer({ type: 'answered', text: option.label })}
-                className={`${rowClass(active === i)} flex w-full items-start gap-2 px-2.5 py-1.5 text-left outline-none disabled:cursor-not-allowed disabled:opacity-60`}
+                className={`${rowClass(active === i)} flex w-full items-start gap-2.5 px-2.5 py-2 text-left outline-none disabled:cursor-not-allowed disabled:opacity-60`}
               >
-                <span className={`${NUMBER_TILE} mt-px`}>{i + 1}</span>
-                <span className="min-w-0 break-words text-[13px] leading-[18px]">
-                  <span className="font-medium text-ink">{option.label}</span>
+                <span className={NUMBER_TILE}>{i + 1}</span>
+                <span className="flex min-w-0 flex-col break-words pt-0.5">
+                  <span className="text-[13px] font-semibold leading-[18px] text-ink">
+                    {option.label}
+                  </span>
                   {option.description && (
-                    <span className="text-[12px] text-ink-3"> · {option.description}</span>
+                    <span className="text-[12px] leading-snug text-ink-3">
+                      {option.description}
+                    </span>
                   )}
                 </span>
               </button>
@@ -184,7 +201,7 @@ export function QuestionPrompt({
             event.preventDefault();
             submitOwn();
           }}
-          className={`${rowClass(active === otherRow)} flex shrink-0 items-center gap-2 py-0.5 pl-2.5 pr-1`}
+          className={`${rowClass(active === otherRow)} flex shrink-0 items-center gap-2.5 py-1 pl-2.5 pr-1.5`}
         >
           <span className={NUMBER_TILE}>{otherRow + 1}</span>
           <input
@@ -202,7 +219,7 @@ export function QuestionPrompt({
             type="submit"
             disabled={isSending || !ownAnswer.trim()}
             aria-label="Send this answer"
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-accent text-on-accent transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent text-on-accent shadow-accent transition-opacity disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
           >
             <SendIcon size={12} />
           </button>

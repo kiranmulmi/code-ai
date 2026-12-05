@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { IconTile, StatusPill, type StatusTone } from '../../components/ui';
 import {
   HangUpIcon,
   MicIcon,
@@ -6,13 +7,21 @@ import {
   SpeakerIcon,
   SpeakerOffIcon,
   StopIcon,
+  WaveformIcon,
 } from '../../lib/icons';
 import { formatSeconds } from './useRecorder';
 import type { VoiceMode, VoicePhase } from './useVoiceMode';
 import { Waveform } from './Waveform';
 
 const ROUND =
-  'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:bg-line hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
+  'grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2 transition-colors hover:bg-line hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50';
+
+/** The pill's colour for each phase: live listening reads as success, the agent's turn as accent. */
+function phaseTone(phase: VoicePhase, isMuted: boolean): StatusTone {
+  if (phase === 'listening') return isMuted ? 'danger' : 'success';
+  if (phase === 'waiting' || phase === 'speaking' || phase === 'transcribing') return 'accent';
+  return 'neutral';
+}
 
 function phaseText(phase: VoicePhase, isMuted: boolean, isHearing: boolean): string {
   switch (phase) {
@@ -55,18 +64,26 @@ export function VoiceModeBar({ voice }: { voice: VoiceMode }) {
         aria-live="polite"
         className="mx-auto w-full max-w-[1000px] animate-fade-in rounded-2xl border border-line bg-surface px-4 pb-3 pt-2.5 shadow-card"
       >
-        <div className="flex items-baseline gap-2 text-[13px]">
-          <span className="font-medium text-ink">Voice chat</span>
+        <div className="flex items-center gap-2.5 text-[13px]">
+          <IconTile size="sm" tone="solid">
+            <WaveformIcon size={14} />
+          </IconTile>
+          <span className="font-bold text-ink">Voice chat</span>
           {voice.startedAt !== null && (
-            <span className="tabular-nums text-ink-3">
+            <span className="font-mono text-[12px] tabular-nums text-ink-3">
               <Elapsed since={voice.startedAt} />
             </span>
           )}
-          <span className="ml-auto text-[12px] text-ink-3">
+          <StatusPill
+            tone={phaseTone(phase, isMuted)}
+            size="sm"
+            pulse={!isMuted && phase !== 'starting'}
+            className="ml-auto"
+          >
             {phaseText(phase, isMuted, voice.isHearing)}
-          </span>
+          </StatusPill>
         </div>
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2.5 flex items-center gap-2">
           <Waveform
             levelRef={voice.levelRef}
             isLive={voice.isOn}

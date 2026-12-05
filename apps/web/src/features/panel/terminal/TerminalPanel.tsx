@@ -3,6 +3,7 @@ import type { TerminalClientMessage, TerminalServerMessage } from '@app/shared';
 import { Spinner } from '../../../components/Spinner';
 import { errorMessage } from '../../../lib/api';
 import { RefreshIcon, TrashIcon } from '../../../lib/icons';
+import { StatusPill, Surface, type StatusTone } from '../../../components/ui';
 import { fetchTerminalTicket, stopTerminal, terminalSocketUrl } from './api';
 
 type XtermModule = typeof import('./xterm');
@@ -22,7 +23,23 @@ function themeColors() {
 }
 
 const TOOL =
-  'inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-50';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-transparent px-2 text-[12px] font-semibold text-ink-2 transition-colors duration-150 hover:border-line hover:bg-surface hover:text-ink disabled:opacity-50';
+
+const STATUS_TONE: Record<Status, StatusTone> = {
+  connecting: 'neutral',
+  open: 'success',
+  exited: 'warning',
+  closed: 'danger',
+  error: 'danger',
+};
+
+const STATUS_LABEL: Record<Status, string> = {
+  connecting: 'Connecting',
+  open: 'Live',
+  exited: 'Exited',
+  closed: 'Disconnected',
+  error: 'Error',
+};
 
 /**
  * The workspace's integrated terminal: a real shell started in its folder. The shell keeps
@@ -154,18 +171,17 @@ export function TerminalPanel({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line-2 px-3">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line-2 bg-subtle px-3">
+        <StatusPill tone={STATUS_TONE[status]} size="sm" pulse={status === 'connecting'}>
+          {STATUS_LABEL[status]}
+        </StatusPill>
         <span
-          className={`h-2 w-2 shrink-0 rounded-full ${
-            status === 'open'
-              ? 'bg-success-line'
-              : status === 'connecting'
-                ? 'bg-ink-4'
-                : 'bg-danger-line'
-          }`}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-ink-3" title={cwd}>
+          className="min-w-0 flex-1 truncate font-mono text-[11.5px] font-medium text-ink-2"
+          title={cwd}
+        >
+          <span aria-hidden className="mr-1 font-bold text-accent">
+            ~
+          </span>
           {cwd || 'Opening…'}
         </span>
         {status === 'connecting' && <Spinner size={12} label="Connecting" />}
@@ -192,12 +208,16 @@ export function TerminalPanel({ workspaceId }: { workspaceId: string }) {
         </button>
       </div>
       {error && (
-        <p
-          role="alert"
-          className="border-b border-line-2 bg-danger-bg px-3 py-2 text-[12.5px] text-danger"
-        >
-          {error}
-        </p>
+        <div className="border-b border-line-2 px-3 py-2">
+          <Surface
+            tone="flat"
+            accentEdge="danger"
+            role="alert"
+            className="px-3 py-2 text-[12.5px] font-semibold text-danger"
+          >
+            {error}
+          </Surface>
+        </div>
       )}
       {/* xterm draws into this; the padding keeps text off the edges. */}
       <div

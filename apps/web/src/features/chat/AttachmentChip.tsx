@@ -49,7 +49,7 @@ export function AttachmentChip({
 
   const body = (
     <>
-      <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-line-2 bg-subtle">
+      <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-line-2 bg-subtle">
         {previewUrl ? (
           <img src={previewUrl} alt="" className="h-full w-full object-cover" />
         ) : (
@@ -57,7 +57,7 @@ export function AttachmentChip({
         )}
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[12.5px] font-medium text-ink">{name}</span>
+        <span className="block truncate text-[12.5px] font-semibold text-ink">{name}</span>
         <span
           className={`mt-0.5 flex items-center gap-1 truncate text-[11.5px] ${
             isError ? 'text-danger' : 'text-ink-3'
@@ -72,7 +72,7 @@ export function AttachmentChip({
     </>
   );
 
-  const frame = `group relative flex w-[220px] max-w-full animate-scale-in items-center gap-2.5 rounded-xl border bg-surface py-1.5 pl-1.5 pr-2.5 ${
+  const frame = `group relative flex w-[220px] max-w-full animate-scale-in items-center gap-2.5 rounded-xl border bg-surface py-1.5 pl-1.5 pr-2.5 shadow-card motion-reduce:animate-none ${
     isError ? 'border-danger-line' : 'border-line'
   }`;
 
@@ -81,7 +81,7 @@ export function AttachmentChip({
       type="button"
       onClick={onOpen}
       title={`Download ${name}`}
-      className={`${frame} text-left transition-colors hover:border-line-strong hover:bg-surface-2`}
+      className={`${frame} text-left transition-colors hover:border-line-strong hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
     >
       {body}
     </button>

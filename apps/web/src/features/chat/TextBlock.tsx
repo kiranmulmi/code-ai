@@ -1,5 +1,6 @@
 import { withoutSpokenTags } from '@app/shared';
 import { Markdown } from '../../components/Markdown';
+import { IconTile, Surface } from '../../components/ui';
 import { AlertCircleIcon } from '../../lib/icons';
 import type { TextItem } from './conversation';
 import { useSmoothText } from './useSmoothText';
@@ -15,18 +16,20 @@ export function TextBlock({ item }: { item: TextItem }) {
 
   if (item.isError) {
     return (
-      <div
+      <Surface
+        tone="flat"
+        accentEdge="danger"
         role="alert"
-        className="flex gap-3 rounded-xl bg-danger-bg px-3.5 py-3 text-[13.5px] text-ink [overflow-wrap:anywhere]"
+        className="flex gap-3 px-3.5 py-3 text-[13.5px] text-ink [overflow-wrap:anywhere]"
       >
-        <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-danger text-on-accent">
-          <AlertCircleIcon size={12} />
-        </span>
+        <IconTile size="sm" tone="danger">
+          <AlertCircleIcon size={13} />
+        </IconTile>
         <div className="min-w-0">
-          <p className="mb-0.5 text-[12.5px] font-semibold text-danger">Something went wrong</p>
-          <Markdown text={item.text} className="text-ink-2" />
+          <p className="text-[13px] font-bold text-danger">Something went wrong</p>
+          <Markdown text={item.text} className="mt-0.5 text-ink-2" />
         </div>
-      </div>
+      </Surface>
     );
   }
 

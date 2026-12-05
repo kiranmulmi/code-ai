@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { AppInfo } from '@app/shared';
-import { Badge } from '../../components/Badge';
+import { Chip, SectionLabel, Surface } from '../../components/ui';
 import { ThemeToggle } from '../../layout/ThemeToggle';
 import { useOpenSettingsPage, type SettingsPage } from '../../layout/openSettingsPage';
 import { errorMessage } from '../../lib/api';
 import { BrainIcon, GearIcon, InstallIcon, PlusIcon, WarnIcon } from '../../lib/icons';
 import { useInstallApp } from '../../lib/installApp';
 import { useToast } from '../../lib/toast';
-import { NAV_GROUP_LABEL, navIconClass, navRowClass } from './sidebarNav';
-
-const ROW = 'flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-ink-2';
+import { NAV_SECTION_LABEL, navIconClass, navRowClass } from './sidebarNav';
 
 function SidebarLink({
   to,
@@ -26,11 +24,6 @@ function SidebarLink({
 }) {
   const { pathname } = useLocation();
   const openSettings = useOpenSettingsPage();
-  const iconBox = (
-    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
-      {icon}
-    </span>
-  );
   if (page && openSettings) {
     const isActive = openSettings.active === page;
     return (
@@ -43,18 +36,22 @@ function SidebarLink({
         <span aria-hidden className={navIconClass(isActive)}>
           {icon}
         </span>
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
       </button>
     );
   }
+  const isActive = pathname.replace(/\/+$/, '') === to;
   return (
     <Link
       to={to}
       state={{ from: pathname }}
-      className={`${ROW} transition-colors hover:bg-subtle hover:text-ink`}
+      aria-current={isActive ? 'page' : undefined}
+      className={navRowClass(isActive)}
     >
-      {iconBox}
-      <span className="min-w-0 truncate">{label}</span>
+      <span aria-hidden className={navIconClass(isActive)}>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </Link>
   );
 }
@@ -66,22 +63,28 @@ function SidebarLink({
  */
 function PreferencesRow({ approval }: { approval: AppInfo['approval'] | null }) {
   const { pathname } = useLocation();
+  const isActive = pathname.startsWith('/settings');
   return (
     <div className="flex items-center gap-1">
       <Link
         to="/settings/models"
         state={{ from: pathname }}
         title="Models, MCP servers, web search and logging"
-        className={`${ROW} min-w-0 flex-1 transition-colors hover:bg-subtle hover:text-ink`}
+        aria-current={isActive ? 'page' : undefined}
+        className={`${navRowClass(isActive)} flex-1`}
       >
-        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
-          <GearIcon size={12} />
+        <span aria-hidden className={navIconClass(isActive)}>
+          <GearIcon size={11} />
         </span>
-        <span className="min-w-0 truncate">Preferences</span>
+        <span className="min-w-0 flex-1 truncate">Preferences</span>
         {approval === 'auto' ? (
-          <Badge tone="yellow">auto-approve</Badge>
+          <Chip size="sm" variant="warning" srLabel="(approvals)">
+            auto-approve
+          </Chip>
         ) : approval === 'deny' ? (
-          <Badge tone="red">refuse</Badge>
+          <Chip size="sm" variant="danger" srLabel="(approvals)">
+            refuse
+          </Chip>
         ) : null}
       </Link>
       <span className="hidden shrink-0 xl:contents">
@@ -123,36 +126,46 @@ export function SidebarLinks({
   const { canInstall, install } = useInstallApp();
   const toast = useToast();
   return (
-    <div className="shrink-0 px-3 pb-2 pt-3">
+    <div className="flex shrink-0 flex-col gap-px px-2 pb-2 pt-1">
       {isOffline && (
-        <p
+        <Surface
           role="alert"
           title={errorMessage(error)}
-          className="mb-2 flex items-center gap-2 rounded-xl border border-danger-line bg-danger-bg px-3 py-2 text-[12.5px] font-medium text-danger"
+          tone="flat"
+          padding="sm"
+          accentEdge="danger"
+          className="my-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-danger"
         >
           <WarnIcon size={13} className="shrink-0" />
           Can&apos;t reach the server
-        </p>
+        </Surface>
       )}
       {hasWorkspace && (
         <>
-          <span className={NAV_GROUP_LABEL}>Settings</span>
+          <SectionLabel as="p" className={NAV_SECTION_LABEL}>
+            Settings
+          </SectionLabel>
           <SidebarLink
             to={`/workspaces/${workspaceId}/settings`}
-            icon={<GearIcon size={12} />}
+            icon={<GearIcon size={11} />}
             label="Workspace settings"
             page="workspace-settings"
           />
           <SidebarLink
             to={`/workspaces/${workspaceId}/agent-settings`}
-            icon={<BrainIcon size={12} />}
+            icon={<BrainIcon size={11} />}
             label="Agent settings"
             page="agent-settings"
           />
         </>
       )}
       {hasApp && (
-        <SidebarLink to="/workspaces/new" icon={<PlusIcon size={12} />} label="New workspace" />
+        <SectionLabel as="p" className={NAV_SECTION_LABEL}>
+          App
+        </SectionLabel>
+      )}
+      {hasApp && (
+        <SidebarLink to="/workspaces/new" icon={<PlusIcon size={11} />} label="New workspace" />
       )}
       {hasApp && <PreferencesRow approval={info?.approval ?? null} />}
       {/* Only while Chrome offers it: gone once installed, and inside the installed app. */}
@@ -165,12 +178,15 @@ export function SidebarLinks({
             });
           }}
           title="Open Code AI in its own window, from your dock or start menu"
-          className={`${ROW} w-full text-left transition-colors hover:bg-subtle hover:text-ink`}
+          className={navRowClass(false)}
         >
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-accent text-on-accent">
-            <InstallIcon size={12} />
+          <span
+            aria-hidden
+            className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-accent text-on-accent"
+          >
+            <InstallIcon size={11} />
           </span>
-          Install app
+          <span className="min-w-0 flex-1 truncate">Install app</span>
         </button>
       )}
     </div>

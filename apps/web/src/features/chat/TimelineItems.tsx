@@ -9,6 +9,7 @@ import {
   DashIcon,
   FlagIcon,
 } from '../../lib/icons';
+import { Chip, IconTile, StatusPill, type StatusTone } from '../../components/ui';
 import { STATUS_LABEL } from '../panel/plan/planState';
 import type { NoteItem, TextItem, ThoughtItem } from './conversation';
 import { thoughtDuration } from './ThoughtLine';
@@ -59,30 +60,27 @@ export function NarrationEntry({
   );
 }
 
-/** "Thought for 4s": the planning step at the start of a run, as a small chip. */
+/** "Thought for 4s": the planning step at the start of a run, as a small tinted chip. */
 export function ThoughtEntry({ item }: { item: ThoughtItem }) {
   if (item.durationMs === null) return null;
   return (
     <TimelineEntry>
-      <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-[11.5px] text-ink-3">
-        <BulbIcon size={11} className="text-accent-2" />
-        Thought for
-        <span className="font-semibold text-ink-2">{thoughtDuration(item.durationMs)}</span>
-      </span>
+      <Chip variant="tinted" size="sm" icon={<BulbIcon size={11} />}>
+        <span className="font-medium">Thought for</span>
+        <span className="tabular-nums">{thoughtDuration(item.durationMs)}</span>
+      </Chip>
     </TimelineEntry>
   );
 }
 
-/** A note about the run (a plan check, steps added, a limit reached). */
+/** A note about the run (a plan check, steps added, a limit reached): a line behind a coloured edge. */
 export function NoteEntry({ item }: { item: NoteItem }) {
   const isWarn = item.tone === 'warn';
   return (
     <TimelineEntry>
       <p
-        className={`inline-flex rounded-lg border px-2.5 py-1 text-[12px] leading-snug ${
-          isWarn
-            ? 'border-warn-line bg-warn-bg text-warn'
-            : 'border-[color-mix(in_srgb,var(--accent)_25%,transparent)] bg-accent-soft text-accent-2'
+        className={`ml-1 border-l-2 py-0.5 pl-3 text-[12.5px] leading-snug ${
+          isWarn ? 'border-l-warn text-warn' : 'border-l-accent text-ink-2'
         }`}
       >
         {item.text}
@@ -91,19 +89,17 @@ export function NoteEntry({ item }: { item: NoteItem }) {
   );
 }
 
-/** Where the agent made its plan: the goal, as a highlighted banner. */
+/** Where the agent made its plan: the goal, as a flat row led by a solid accent tile. */
 export function PlanGoalEntry({ goal }: { goal: string }) {
   return (
     <TimelineEntry>
-      <div className="flex items-start gap-3 rounded-xl border border-[color-mix(in_srgb,var(--accent)_28%,transparent)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_12%,var(--surface)),var(--surface))] px-3.5 py-2.5">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent text-on-accent shadow-accent">
+      <div className="flex items-start gap-3 px-1 py-1">
+        <IconTile size="sm" tone="solid">
           <FlagIcon size={13} />
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-2">
-            Plan
-          </span>
-          <p className="text-[13px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+        </IconTile>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="eyebrow !text-accent-2">Plan</p>
+          <p className="text-[14px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">
             {goal}
           </p>
         </div>
@@ -112,61 +108,63 @@ export function PlanGoalEntry({ goal }: { goal: string }) {
   );
 }
 
-const STEP_BADGE: Record<StepStatus, string> = {
-  pending: 'bg-surface-2 text-ink-3',
-  in_progress: 'bg-accent text-on-accent',
-  done: 'bg-success-bg text-success',
-  failed: 'bg-danger-bg text-danger',
-  skipped: 'bg-surface-2 text-ink-4',
+const STEP_TILE: Record<StepStatus, 'solid' | 'soft' | 'muted' | 'danger'> = {
+  pending: 'muted',
+  in_progress: 'solid',
+  done: 'soft',
+  failed: 'danger',
+  skipped: 'muted',
+};
+
+const STEP_TONE: Record<StepStatus, StatusTone> = {
+  pending: 'neutral',
+  in_progress: 'accent',
+  done: 'success',
+  failed: 'danger',
+  skipped: 'neutral',
 };
 
 function StepGlyph({ status, number }: { status: StepStatus; number: number }) {
   if (status === 'done') return <CheckIcon size={11} />;
   if (status === 'failed') return <CrossIcon size={11} />;
   if (status === 'skipped') return <DashIcon size={11} />;
-  return <>{number}</>;
+  return <span className="text-[11px] font-extrabold tabular-nums">{number}</span>;
 }
 
-/** A plan step heading the work done for it: a section title with a numbered badge. */
+/**
+ * A plan step heading the work done for it: a numbered tile, the step as a row title and its
+ * state as a pill (left out once done: the check on the tile says it).
+ */
 export function StepEntry({ step, number }: { step: PlanStep | null; number: number }) {
   const status: StepStatus = step?.status ?? 'in_progress';
   const isActive = status === 'in_progress';
   return (
-    <TimelineEntry className="pt-1.5 first:pt-0">
+    <TimelineEntry className="pt-2 first:pt-0">
       <div className="flex items-start gap-2.5">
-        <span
-          aria-label={STATUS_LABEL[status]}
-          className={`relative grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[11px] font-bold tabular-nums ${STEP_BADGE[status]}`}
-        >
+        <span className="relative" role="img" aria-label={STATUS_LABEL[status]}>
           {isActive && (
             <span
               aria-hidden
               className="absolute inset-[-3px] animate-ping rounded-[10px] border border-accent opacity-30 motion-reduce:hidden"
             />
           )}
-          <StepGlyph status={status} number={number} />
+          <IconTile size="sm" tone={STEP_TILE[status]} className="!h-6 !w-6">
+            <StepGlyph status={status} number={number} />
+          </IconTile>
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <p
-              className={`min-w-0 text-[13.5px] font-semibold leading-6 [overflow-wrap:anywhere] ${
+              className={`min-w-0 text-[14px] font-bold leading-6 [overflow-wrap:anywhere] ${
                 status === 'skipped' ? 'italic text-ink-3 line-through' : 'text-ink'
               }`}
             >
               {step?.text ?? `Step ${number}`}
             </p>
             {status !== 'done' && (
-              <span
-                className={`shrink-0 rounded-full px-2 text-[10.5px] font-semibold leading-[18px] ${
-                  isActive
-                    ? 'bg-accent-soft text-accent-2'
-                    : status === 'failed'
-                      ? 'bg-danger-bg text-danger'
-                      : 'bg-surface-2 text-ink-3'
-                }`}
-              >
+              <StatusPill tone={STEP_TONE[status]} size="sm" pulse={isActive}>
                 {STATUS_LABEL[status]}
-              </span>
+              </StatusPill>
             )}
           </div>
           {step?.note && !isActive && (

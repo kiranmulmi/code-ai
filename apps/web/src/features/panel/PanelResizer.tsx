@@ -48,7 +48,7 @@ export function PanelResizer({
       className="group absolute -left-1 bottom-0 top-0 z-[5] hidden w-2 cursor-col-resize touch-none outline-none lg:block"
     >
       <span
-        className={`absolute bottom-0 left-[3px] top-0 w-0.5 transition-colors group-hover:bg-accent group-focus-visible:bg-accent ${
+        className={`absolute bottom-0 left-[3px] top-0 w-0.5 rounded-full transition-colors duration-150 group-hover:bg-accent group-focus-visible:bg-accent motion-reduce:transition-none ${
           isDragging ? 'bg-accent' : ''
         }`}
       />

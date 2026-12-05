@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ElapsedTime } from '../../components/ElapsedTime';
-import { Spinner } from '../../components/Spinner';
 import { CheckIcon, ChevronDownIcon, WarnIcon } from '../../lib/icons';
+import { SectionLabel, StatusPill } from '../../components/ui';
 import { readPref, writePref } from '../../lib/storage';
 import { DoneWhen } from '../panel/plan/DoneWhen';
 import { planCounts, type PlanState } from '../panel/plan/planState';
@@ -46,26 +46,32 @@ export function PlanDock({ state }: { state: PlanState }) {
     <div className="shrink-0 px-4 sm:px-6">
       <section
         aria-label="Task"
-        className="chat-card mx-auto w-full max-w-[1000px] animate-rise overflow-hidden"
+        className="chat-card mx-auto w-full max-w-[1000px] animate-rise overflow-hidden shadow-card"
       >
         <button
           type="button"
           onClick={toggle}
           aria-expanded={isOpen}
-          className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-subtle"
+          className="flex w-full items-center gap-3 px-4 py-2.5 text-left outline-none transition-colors duration-150 hover:bg-subtle focus-visible:bg-subtle focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         >
-          <span className="grid h-5 w-5 shrink-0 place-items-center">
-            {isWorking ? (
-              <Spinner size={12} label="Working" />
-            ) : counts.done === counts.total ? (
-              <CheckIcon size={13} className="text-success" />
-            ) : (
-              <WarnIcon size={13} className="text-warn" />
-            )}
-          </span>
-          <span className="shrink-0 text-[12.5px] font-bold text-ink">
+          {isWorking ? (
+            <StatusPill tone="accent" size="sm" pulse>
+              Working
+            </StatusPill>
+          ) : counts.done === counts.total ? (
+            <StatusPill tone="success" size="sm">
+              <CheckIcon size={12} />
+              Done
+            </StatusPill>
+          ) : (
+            <StatusPill tone="warning" size="sm">
+              <WarnIcon size={12} />
+              Paused
+            </StatusPill>
+          )}
+          <span className="shrink-0 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-3">
             Task{' '}
-            <span className="font-semibold tabular-nums text-ink-3">
+            <span className="tabular-nums text-ink-2">
               {counts.done}/{counts.total}
             </span>
           </span>
@@ -89,7 +95,10 @@ export function PlanDock({ state }: { state: PlanState }) {
         </button>
         {isOpen && (
           <div className="flex max-h-[38vh] animate-enter flex-col gap-3 overflow-y-auto border-t border-line-2 px-4 py-3">
-            <p className="text-[13px] font-bold leading-snug text-ink">{plan.goal}</p>
+            <SectionLabel as="h3" count={counts.total} className="!mb-0">
+              Plan
+            </SectionLabel>
+            <p className="-mt-1.5 text-[13.5px] font-bold leading-snug text-ink">{plan.goal}</p>
             <PlanTimeline
               plan={plan}
               phase={state.phase}

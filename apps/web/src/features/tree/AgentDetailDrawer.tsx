@@ -1,11 +1,27 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Badge } from '../../components/Badge';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeText } from '../../components/CodeText';
 import { CopyButton } from '../../components/CopyButton';
+import {
+  DetailBlock,
+  DetailPane,
+  DetailRow,
+  DetailRows,
+  EmptyState,
+  MetaDot,
+  Surface,
+  TextButton,
+} from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { Spinner } from '../../components/Spinner';
 import { formatElapsed, plural } from '../../lib/format';
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CrossIcon } from '../../lib/icons';
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  CrossIcon,
+} from '../../lib/icons';
 import { useNow } from '../../lib/useNow';
 import { toolIcon } from '../chat/toolIcon';
 import { AgentAvatar, STATUS_META, StatusPill, specialistStyle } from './agentStyle';
@@ -55,37 +71,6 @@ function prettyArgs(text: string): string {
 }
 
 /** A small-caps heading over a drawer section, with an optional count and right-hand slot. */
-function SectionHeading({
-  title,
-  count,
-  children,
-}: {
-  title: string;
-  count?: number;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="mb-3 flex min-h-7 items-center gap-2">
-      <h3 className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink-3">{title}</h3>
-      {count !== undefined && (
-        <span className="rounded-full bg-surface-2 px-1.5 text-[10.5px] font-semibold tabular-nums text-ink-2">
-          {count}
-        </span>
-      )}
-      {children && <div className="ml-auto flex items-center gap-1">{children}</div>}
-    </div>
-  );
-}
-
-function StatTile({ label, value, title }: { label: string; value: string; title?: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border border-line bg-subtle px-3 py-2" title={title}>
-      <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-3">{label}</div>
-      <div className="mt-0.5 truncate text-[14px] font-semibold tabular-nums text-ink">{value}</div>
-    </div>
-  );
-}
-
 function ProgressBar({
   progress,
   color,
@@ -138,36 +123,29 @@ function TaskSection({ task }: { task: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const isClamped = isLong && !isOpen;
   return (
-    <section>
-      <SectionHeading title="Task" />
-      <div className="relative">
-        <div
-          className={`rounded-xl border border-line bg-subtle px-3.5 py-3 text-[13px] ${
-            isClamped ? 'max-h-[11.5rem] overflow-hidden' : ''
-          }`}
-        >
-          {task.trim() ? (
-            <Markdown text={task} />
-          ) : (
-            <p className="italic text-ink-3">No task text.</p>
-          )}
-        </div>
-        {isClamped && (
-          <div className="pointer-events-none absolute inset-x-px bottom-px h-14 rounded-b-xl bg-gradient-to-t from-subtle to-transparent" />
+    <DetailBlock
+      label="Task"
+      aside={task.trim() ? plural(task.length, 'char') : undefined}
+      footer={
+        isLong ? (
+          <TextButton onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen}>
+            <ChevronDownIcon size={11} className={isOpen ? 'rotate-180' : ''} />
+            {isOpen ? 'Show less' : 'Show all'}
+          </TextButton>
+        ) : undefined
+      }
+    >
+      <div className={`text-[13px] ${isClamped ? 'max-h-[11.5rem] overflow-hidden' : ''}`}>
+        {task.trim() ? (
+          <Markdown text={task} />
+        ) : (
+          <p className="italic text-ink-3">No task text.</p>
         )}
       </div>
-      {isLong && (
-        <button
-          type="button"
-          onClick={() => setIsOpen((open) => !open)}
-          aria-expanded={isOpen}
-          className="mt-2 inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] font-semibold text-accent-2 hover:bg-accent-soft"
-        >
-          <ChevronDownIcon size={11} className={isOpen ? 'rotate-180' : ''} />
-          {isOpen ? 'Show less' : 'Show all'}
-        </button>
+      {isClamped && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-subtle to-transparent" />
       )}
-    </section>
+    </DetailBlock>
   );
 }
 
@@ -315,8 +293,14 @@ function StepsSection({ steps, now }: { steps: TreeStep[]; now: number }) {
   };
 
   return (
-    <section>
-      <SectionHeading title="Steps" count={steps.length}>
+    <DetailBlock
+      label={
+        <>
+          Steps <span className="tabular-nums text-ink-4">{steps.length}</span>
+        </>
+      }
+      contained={false}
+      aside={
         <div role="tablist" aria-label="Filter steps" className="flex items-center gap-1">
           {FILTERS.map((item) => {
             const isOn = filter === item.id;
@@ -345,15 +329,21 @@ function StepsSection({ steps, now }: { steps: TreeStep[]; now: number }) {
             );
           })}
         </div>
-      </SectionHeading>
+      }
+    >
       {shown.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-[12.5px] text-ink-3">
-          {steps.length === 0
-            ? 'No steps yet.'
-            : filter === 'errors'
-              ? 'No errors.'
-              : 'Nothing to show.'}
-        </p>
+        <Surface tone="dashed">
+          <EmptyState
+            compact
+            text={
+              steps.length === 0
+                ? 'No steps yet.'
+                : filter === 'errors'
+                  ? 'No errors.'
+                  : 'Nothing to show.'
+            }
+          />
+        </Surface>
       ) : (
         <ol>
           {shown.map((step, index) => (
@@ -361,14 +351,20 @@ function StepsSection({ steps, now }: { steps: TreeStep[]; now: number }) {
           ))}
         </ol>
       )}
-    </section>
+    </DetailBlock>
   );
 }
 
 function SubAgentsSection({ agents, now }: { agents: AgentNode[]; now: number }) {
   return (
-    <section>
-      <SectionHeading title="Sub-agents" count={agents.length} />
+    <DetailBlock
+      label={
+        <>
+          Sub-agents <span className="tabular-nums text-ink-4">{agents.length}</span>
+        </>
+      }
+      contained={false}
+    >
       <ul className="space-y-1.5">
         {agents.map((agent) => {
           const ms = spanOf(agent.startedAt, agent.finishedAt, now);
@@ -401,7 +397,7 @@ function SubAgentsSection({ agents, now }: { agents: AgentNode[]; now: number })
           );
         })}
       </ul>
-    </section>
+    </DetailBlock>
   );
 }
 
@@ -442,94 +438,116 @@ export function AgentDetailDrawer({
       aria-label={`${agent.name} details`}
       className="absolute inset-y-0 right-0 z-30 flex w-[min(440px,100%)] flex-col border-l border-line bg-surface shadow-dialog animate-slide-in-right"
     >
-      <span className="h-1 shrink-0" style={{ background: style.color }} aria-hidden="true" />
-      <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 pb-4 pt-4">
-        <AgentAvatar specialist={agent.specialist} size={42} isActive={meta.isActive} />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[15px] font-bold leading-snug text-ink" title={agent.name}>
-            {agent.name}
-          </h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span
-              className="inline-flex h-5 items-center rounded-full px-2 text-[10.5px] font-bold uppercase tracking-[0.1em]"
-              style={{ background: style.soft, color: style.color }}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <DetailPane
+          title={agent.name}
+          color={style.color}
+          avatar={<AgentAvatar specialist={agent.specialist} size={52} isActive={meta.isActive} />}
+          meta={
+            <>
+              <span className="font-semibold" style={{ color: style.color }}>
+                {style.label}
+              </span>
+              <MetaDot />
+              <span>{isMain ? 'Lead' : `Wave ${agent.wave + 1}`}</span>
+            </>
+          }
+          badges={<StatusPill status={agent.status} />}
+          actions={
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close details"
+              title="Close (Esc)"
+              className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-transparent bg-transparent text-ink-2 transition-[background-color,color] duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              {style.label}
-            </span>
-            <StatusPill status={agent.status} />
-          </div>
-        </div>
-        <button
-          ref={closeRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Close details"
-          title="Close (Esc)"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-transparent bg-transparent text-ink-2 transition-[background-color,color,transform] duration-150 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+              <CrossIcon size={14} />
+            </button>
+          }
+          className="min-h-full !rounded-none !border-0 !shadow-none"
         >
-          <CrossIcon size={14} />
-        </button>
-      </header>
-
-      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-5">
-        <section className="space-y-3">
-          <div className="flex items-center justify-between text-[11.5px] text-ink-3">
-            <span>Progress</span>
-            <span className="font-semibold tabular-nums text-ink-2">
-              {Math.round(Math.min(1, Math.max(0, agent.progress)) * 100)}%
-            </span>
+          <div className="space-y-3 px-5 pb-4">
+            <div className="flex items-center justify-between text-[11.5px] text-ink-3">
+              <span>Progress</span>
+              <span className="font-semibold tabular-nums text-ink-2">
+                {Math.round(Math.min(1, Math.max(0, agent.progress)) * 100)}%
+              </span>
+            </div>
+            <ProgressBar progress={agent.progress} color={style.color} isActive={meta.isActive} />
+            {agent.activity && meta.isActive && (
+              <div className="flex items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--accent)_28%,transparent)] bg-accent-soft px-3 py-2 text-[12.5px]">
+                <span className="text-accent">
+                  <Spinner size={11} label="Working" />
+                </span>
+                <span className="shrink-0 font-semibold text-accent-2">Now:</span>
+                <span className="min-w-0 truncate text-ink-2" title={agent.activity}>
+                  {agent.activity}
+                </span>
+              </div>
+            )}
           </div>
-          <ProgressBar progress={agent.progress} color={style.color} isActive={meta.isActive} />
-          {agent.activity && meta.isActive && (
-            <div className="flex items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--accent)_28%,transparent)] bg-accent-soft px-3 py-2 text-[12.5px]">
-              <span className="text-accent">
-                <Spinner size={11} label="Working" />
+
+          <DetailRows>
+            <DetailRow icon={<ClockIcon size={12} />} label="Duration" labelWidth={110}>
+              <span className="text-[13px] font-semibold tabular-nums text-ink">
+                {duration === null ? '—' : formatElapsed(duration / 1000)}
               </span>
-              <span className="shrink-0 font-semibold text-accent-2">Now:</span>
-              <span className="min-w-0 truncate text-ink-2" title={agent.activity}>
-                {agent.activity}
+            </DetailRow>
+            <DetailRow label="Tool calls" labelWidth={110}>
+              <span className="text-[13px] font-semibold tabular-nums text-ink">
+                {agent.toolCount}
               </span>
+            </DetailRow>
+            <DetailRow label="Started" labelWidth={110}>
+              <span
+                className="text-[13px] tabular-nums text-ink-2"
+                title={
+                  agent.startedAt === null ? undefined : new Date(agent.startedAt).toLocaleString()
+                }
+              >
+                {clockOf(agent.startedAt)}
+              </span>
+            </DetailRow>
+            <DetailRow label="Wave" labelWidth={110}>
+              <span className="text-[13px] text-ink-2">
+                {isMain ? 'Main' : `Wave ${agent.wave + 1}`}
+              </span>
+            </DetailRow>
+          </DetailRows>
+
+          <TaskSection key={`task:${agent.id}`} task={agent.task} />
+
+          {isMain && request.agents.length > 0 && (
+            <SubAgentsSection agents={request.agents} now={now} />
+          )}
+
+          <StepsSection key={`steps:${agent.id}`} steps={agent.steps} now={now} />
+
+          {agent.report.trim() && (
+            <DetailBlock
+              label={isMain ? 'Answer' : 'Report'}
+              aside={
+                <CopyButton text={agent.report} label={isMain ? 'Copy answer' : 'Copy report'} />
+              }
+            >
+              <div className="text-[13px]">
+                <Markdown text={agent.report} />
+              </div>
+            </DetailBlock>
+          )}
+
+          {agent.status === 'failed' && !agent.report.trim() && (
+            <div className="border-t border-line-2 px-5 py-4">
+              <Surface tone="flat" padding="sm" accentEdge="danger">
+                <p className="flex items-center gap-2 text-[12.5px] font-semibold text-danger">
+                  <AlertCircleIcon size={14} className="shrink-0" />
+                  This agent failed before it reported back.
+                </p>
+              </Surface>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            <StatTile
-              label="Duration"
-              value={duration === null ? '—' : formatElapsed(duration / 1000)}
-            />
-            <StatTile label="Tool calls" value={String(agent.toolCount)} />
-            <StatTile
-              label="Started"
-              value={clockOf(agent.startedAt)}
-              title={
-                agent.startedAt === null ? undefined : new Date(agent.startedAt).toLocaleString()
-              }
-            />
-            <StatTile label="Wave" value={isMain ? 'Main' : `Wave ${agent.wave + 1}`} />
-          </div>
-        </section>
-
-        <TaskSection key={`task:${agent.id}`} task={agent.task} />
-
-        {isMain && request.agents.length > 0 && (
-          <SubAgentsSection agents={request.agents} now={now} />
-        )}
-
-        <StepsSection key={`steps:${agent.id}`} steps={agent.steps} now={now} />
-
-        {agent.report.trim() && (
-          <section>
-            <SectionHeading title={isMain ? 'Answer' : 'Report'}>
-              <CopyButton text={agent.report} label={isMain ? 'Copy answer' : 'Copy report'} />
-            </SectionHeading>
-            <div className="rounded-xl border border-line bg-surface px-3.5 py-3 text-[13px] shadow-card">
-              <Markdown text={agent.report} />
-            </div>
-          </section>
-        )}
-
-        {agent.status === 'failed' && !agent.report.trim() && (
-          <Badge tone="red">This agent failed before it reported back.</Badge>
-        )}
+        </DetailPane>
       </div>
     </aside>
   );

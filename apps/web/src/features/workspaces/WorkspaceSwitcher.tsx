@@ -10,11 +10,12 @@ import {
   SwitchIcon,
 } from '../../lib/icons';
 import { Spinner } from '../../components/Spinner';
+import { Chip, SectionLabel } from '../../components/ui';
 import { usePopover } from '../../lib/usePopover';
 import { WorkspaceAvatar } from './WorkspaceAvatar';
 
 const ITEM =
-  'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none transition-colors hover:bg-subtle focus-visible:bg-subtle';
+  'flex w-full items-center gap-2.5 rounded-lg border-l-[3px] py-1.5 pl-1.5 pr-2 text-left text-[13px] outline-none transition-colors hover:bg-subtle focus-visible:bg-subtle';
 
 const activity = (workspace: Workspace): number =>
   Date.parse(workspace.lastActiveAt ?? workspace.updatedAt ?? workspace.createdAt ?? '') || 0;
@@ -72,15 +73,19 @@ function WorkspaceOptions({
               onPick();
               navigate(`/workspaces/${matches[0].id}`);
             }}
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-2.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-line-strong [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-lg border border-line bg-subtle pl-8 pr-2.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-3 hover:border-line-strong focus:border-accent focus:bg-surface focus:ring-1 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
       </div>
       {/* Only the list scrolls; the search box and the actions below stay put. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]">
-        <p className="px-2 pb-1 pt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-ink-3">
-          {needle ? `${matches.length} of ${workspaces.length}` : 'Workspaces'}
-        </p>
+      <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]">
+        <SectionLabel
+          as="p"
+          count={needle ? undefined : workspaces.length}
+          className="!mb-1 px-2 pt-1"
+        >
+          {needle ? `${matches.length} of ${workspaces.length}` : 'Recent workspaces'}
+        </SectionLabel>
         {matches.length === 0 && (
           <p className="px-2 py-2 text-[12.5px] text-ink-3">No workspaces match “{query.trim()}”</p>
         )}
@@ -95,7 +100,11 @@ function WorkspaceOptions({
               aria-checked={isCurrent}
               onClick={onPick}
               title={workspace.path}
-              className={`${ITEM} ${isCurrent ? 'bg-accent-soft font-medium text-ink' : 'text-ink-2'}`}
+              className={`${ITEM} ${
+                isCurrent
+                  ? 'border-l-accent bg-accent-soft font-semibold text-ink'
+                  : 'border-l-transparent text-ink-2'
+              }`}
             >
               <WorkspaceAvatar id={workspace.id} name={workspace.name} size="sm" />
               <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
@@ -107,12 +116,15 @@ function WorkspaceOptions({
               {isCurrent ? (
                 <CheckIcon size={14} className="shrink-0 text-accent" aria-label="Current" />
               ) : workspace.chatCount ? (
-                <span
+                <Chip
+                  size="sm"
+                  variant="muted"
                   title={`${workspace.chatCount} chat${workspace.chatCount === 1 ? '' : 's'}`}
-                  className="shrink-0 rounded-full bg-surface-2 px-1.5 text-[11px] font-medium leading-5 tabular-nums text-ink-3"
+                  srLabel={` chat${workspace.chatCount === 1 ? '' : 's'}`}
+                  className="tabular-nums"
                 >
                   {workspace.chatCount}
-                </span>
+                </Chip>
               ) : null}
             </Link>
           );
@@ -183,7 +195,7 @@ export function WorkspaceSwitcher({
         {isSidebar ? (
           // The sidebar's top already names the workspace, so this is just the action.
           <>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-2">
               <SwitchIcon size={14} />
             </span>
             <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">
@@ -195,9 +207,9 @@ export function WorkspaceSwitcher({
             {current ? (
               <WorkspaceAvatar id={current.id} name={current.name} size="sm" />
             ) : (
-              <span className="h-6 w-6 shrink-0 rounded-md bg-surface-2" />
+              <span aria-hidden className="h-6 w-6 shrink-0 rounded-lg bg-surface-2" />
             )}
-            <span className="min-w-0 truncate text-[14px] font-medium text-ink">
+            <span className="min-w-0 truncate text-[14px] font-bold tracking-tight text-ink">
               {current?.name ?? 'Workspaces'}
             </span>
           </>
@@ -213,7 +225,7 @@ export function WorkspaceSwitcher({
           role="menu"
           aria-label="Workspaces"
           onKeyDown={onMenuKeyDown}
-          className={`absolute z-30 flex max-h-[min(560px,70vh)] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-float ${
+          className={`absolute z-30 flex max-h-[min(560px,70vh)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float ${
             isSidebar
               ? // A floating card inset from the sidebar's edges, just above (or below) the button.
                 `inset-x-2 ${opensUp ? 'bottom-[calc(100%+4px)] animate-menu-up' : 'top-[calc(100%+4px)] animate-menu-down'}`
@@ -235,10 +247,10 @@ export function WorkspaceSwitcher({
                   state={{ from: pathname }}
                   role="menuitem"
                   onClick={() => setIsOpen(false)}
-                  className={`${ITEM} text-ink-2`}
+                  className={`${ITEM} border-l-transparent text-ink-2`}
                 >
-                  <span className="grid h-6 w-6 place-items-center text-ink-3">
-                    <GearIcon size={14} />
+                  <span className="grid h-6 w-6 place-items-center rounded-lg bg-surface-2 text-ink-3">
+                    <GearIcon size={13} />
                   </span>
                   Workspace settings
                 </Link>
@@ -248,9 +260,9 @@ export function WorkspaceSwitcher({
                 state={{ from: pathname }}
                 role="menuitem"
                 onClick={() => setIsOpen(false)}
-                className={`${ITEM} font-medium text-accent`}
+                className={`${ITEM} border-l-transparent font-semibold text-accent-2`}
               >
-                <span className="grid h-6 w-6 place-items-center rounded-md bg-accent-soft">
+                <span className="grid h-6 w-6 place-items-center rounded-lg bg-accent text-on-accent">
                   <PlusIcon size={12} />
                 </span>
                 New workspace

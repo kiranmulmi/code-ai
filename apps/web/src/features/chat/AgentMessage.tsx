@@ -4,6 +4,7 @@ import { formatElapsed, plural } from '../../lib/format';
 import { BoltIcon, CheckIcon, CopyIcon, LogoIcon, PulseIcon } from '../../lib/icons';
 import { useToast } from '../../lib/toast';
 import { APP_NAME } from '../../lib/brand';
+import { IconTile, StatusPill } from '../../components/ui';
 import { EarlierPlan } from '../panel/plan/EarlierPlan';
 import { ActivityCard } from './ActivityCard';
 import { activityGroups, activityStats } from './activityGroups';
@@ -74,7 +75,7 @@ function CopyAnswer({ text }: { text: string }) {
         )
       }
       aria-label={isCopied ? 'Copied' : 'Copy response'}
-      className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 font-medium transition-colors ${
+      className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
         isCopied ? 'text-success' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
       }`}
     >
@@ -197,38 +198,39 @@ export function AgentMessage({
 
   return (
     <article
-      className="group/reply grid animate-rise grid-cols-[28px_minmax(0,1fr)] gap-x-3"
+      className="group/reply grid animate-rise grid-cols-[28px_minmax(0,1fr)] gap-x-3.5"
       aria-label={`${APP_NAME} reply`}
     >
-      {/* The gutter: the avatar stays in view while a long reply scrolls past. */}
+      {/* The gutter: the lead agent's accent tile (as on the Agents page) stays in view while a
+          long reply scrolls past. */}
       <div className="row-span-2">
-        <span
-          className={`sticky top-3 grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-on-accent ring-4 ring-[color-mix(in_srgb,var(--accent)_12%,transparent)] ${
-            isRunning ? 'thinking-glow' : ''
-          }`}
+        <IconTile
+          size="sm"
+          tone="solid"
+          className={`sticky top-3 ${isRunning ? 'thinking-glow !text-on-accent' : ''}`}
         >
-          <LogoIcon size={13} />
-        </span>
+          <LogoIcon size={14} />
+        </IconTile>
       </div>
-      <header className="flex h-7 min-w-0 items-center gap-2 text-[12px]">
-        <span className="font-semibold text-ink">{APP_NAME}</span>
+      <header className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-[14px] font-bold tracking-tight text-ink">{APP_NAME}</span>
+        <span className="eyebrow !text-[10px]">Lead</span>
         {isRunning ? (
-          <span className="inline-flex items-center gap-1.5 text-accent-2">
-            <span aria-hidden className="live-dot scale-[0.6]" />
-            <span className="font-medium">Working</span>
+          <StatusPill tone="accent" size="sm" pulse>
+            Working
             {runStartedAt !== null && (
-              <ElapsedTime startedAt={runStartedAt} className="text-ink-3" />
+              <ElapsedTime startedAt={runStartedAt} className="font-medium tabular-nums" />
             )}
-          </span>
+          </StatusPill>
         ) : (
           turn.finishedAt && (
-            <span className="text-ink-4">
+            <span className="text-[11.5px] text-ink-4">
               <MessageTime iso={turn.finishedAt} />
             </span>
           )
         )}
       </header>
-      <div className="col-start-2 flex min-w-0 flex-col gap-3 pt-1">
+      <div className="col-start-2 flex min-w-0 flex-col gap-3 pt-2">
         {rendered}
         {needsLiveCard && (
           <ActivityCard

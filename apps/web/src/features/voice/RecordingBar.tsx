@@ -1,4 +1,5 @@
 import { Spinner } from '../../components/Spinner';
+import { StatusPill } from '../../components/ui';
 import { CrossIcon, SendIcon, StopIcon } from '../../lib/icons';
 import type { Dictation } from './useDictation';
 import { formatSeconds } from './useRecorder';
@@ -33,24 +34,27 @@ export function RecordingBar({
         isLive={isRecording}
         className={`mx-1 flex-1 ${isRecording ? 'text-ink-2' : 'text-ink-4'}`}
       />
-      <span className="shrink-0 px-1 font-mono text-[12px] tabular-nums text-ink-3">
-        {state === 'starting' ? (
-          'Opening mic…'
-        ) : isTranscribing ? (
-          <span className="flex items-center gap-1.5">
-            <Spinner size={11} label="Transcribing" />
-            {isSending ? 'Sending…' : 'Transcribing…'}
-          </span>
-        ) : (
-          formatSeconds(dictation.seconds)
-        )}
-      </span>
+      {state === 'starting' ? (
+        <StatusPill tone="neutral" size="sm" pulse>
+          Opening mic…
+        </StatusPill>
+      ) : isTranscribing ? (
+        <StatusPill tone="accent" size="sm" className="[&>span:first-child]:hidden">
+          <Spinner size={11} label="Transcribing" />
+          {isSending ? 'Sending…' : 'Transcribing…'}
+        </StatusPill>
+      ) : (
+        <StatusPill tone="danger" size="sm" pulse>
+          <span className="sr-only">Recording, </span>
+          <span className="font-mono tabular-nums">{formatSeconds(dictation.seconds)}</span>
+        </StatusPill>
+      )}
       <button
         type="button"
         onClick={dictation.cancel}
         aria-label="Cancel recording"
         title="Cancel (Esc)"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <CrossIcon size={14} />
       </button>

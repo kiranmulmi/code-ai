@@ -1,15 +1,15 @@
-import { Badge, type BadgeTone } from '../../../components/Badge';
-import { Spinner } from '../../../components/Spinner';
+import { StatusPill as KitStatusPill, type StatusTone } from '../../../components/ui';
 import { CheckIcon, WarnIcon } from '../../../lib/icons';
 import type { PlanStatusKind } from './planState';
 
-const TONE: Record<PlanStatusKind, BadgeTone> = {
-  working: 'blue',
-  complete: 'green',
-  gaps: 'yellow',
-  idle: 'grey',
+const TONE: Record<PlanStatusKind, StatusTone> = {
+  working: 'accent',
+  complete: 'success',
+  gaps: 'warning',
+  idle: 'neutral',
 };
 
+/** The plan's state as the kit's status pill, with an optional elapsed timer beside it. */
 export function StatusPill({
   kind,
   label,
@@ -19,20 +19,16 @@ export function StatusPill({
   label: string;
   timer: string | null;
 }) {
-  const isSpinning = kind === 'working';
-  const icon = isSpinning ? (
-    <Spinner size={9} label={label} />
-  ) : kind === 'complete' ? (
-    <CheckIcon size={11} />
-  ) : kind === 'gaps' ? (
-    <WarnIcon size={11} />
-  ) : null;
   return (
     <span className="inline-flex items-center gap-2">
-      <Badge tone={TONE[kind]} icon={icon}>
+      <KitStatusPill tone={TONE[kind]} size="sm" pulse={kind === 'working'}>
+        {kind === 'complete' && <CheckIcon size={10} />}
+        {kind === 'gaps' && <WarnIcon size={10} />}
         {label}
-      </Badge>
-      {timer && <span className="text-[12px] tabular-nums text-ink-3">{timer}</span>}
+      </KitStatusPill>
+      {timer && (
+        <span className="font-mono text-[11.5px] font-medium tabular-nums text-ink-3">{timer}</span>
+      )}
     </span>
   );
 }

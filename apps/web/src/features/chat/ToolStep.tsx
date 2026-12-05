@@ -1,13 +1,9 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { parseCommandFiles } from '@app/shared';
-import { inlineArgs } from '../../lib/format';
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CrossIcon,
-  FileTintIcon,
-} from '../../lib/icons';
+import { ElapsedTime } from '../../components/ElapsedTime';
+import { Chip, EntityAvatar, StatusPill, entityColor } from '../../components/ui';
+import { formatElapsed, inlineArgs } from '../../lib/format';
+import { ChevronDownIcon, ChevronRightIcon, CrossIcon, FileTintIcon } from '../../lib/icons';
 import type { SubagentActivity, SubagentItem, TextItem, ToolItem } from './conversation';
 import { Timeline, TimelineEntry } from './Timeline';
 import { NarrationEntry } from './TimelineItems';
@@ -16,16 +12,16 @@ import { FAMILY_COLOR, toolMeta } from './toolMeta';
 import { ToolDetails } from './ToolDetails';
 import { commandFilesSummary, delegateInfo, specialistTitle, stepSummary } from './tools';
 
-/** A tinted square for a tool family: its colour faint behind, full on the glyph. */
-function tint(color: string, strength = 14): CSSProperties {
+/** A tinted chip for a tool family: its colour faint behind and on the border, full on the text. */
+function tint(color: string, strength = 12): CSSProperties {
   return {
     color,
     backgroundColor: `color-mix(in srgb, ${color} ${strength}%, var(--surface))`,
-    borderColor: `color-mix(in srgb, ${color} 28%, transparent)`,
+    borderColor: `color-mix(in srgb, ${color} 26%, transparent)`,
   };
 }
 
-/** A call's icon tile: the tool's glyph in its family colour. */
+/** A call's icon tile: the tool's glyph on a faint wash of its family colour. */
 function ToolNode({ item, pop }: { item: ToolItem; pop: boolean }) {
   const { family } = toolMeta(item.name, item.args);
   const Icon = toolIcon(item.name);
@@ -33,37 +29,39 @@ function ToolNode({ item, pop }: { item: ToolItem; pop: boolean }) {
   const color = isError ? 'var(--danger)' : FAMILY_COLOR[family];
   return (
     <span
-      className={`grid h-5 w-5 shrink-0 place-items-center ${
+      aria-hidden
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${
         pop ? 'animate-pop motion-reduce:animate-none' : ''
       }`}
-      style={{ color }}
+      style={tint(color)}
     >
       {isError ? <CrossIcon size={12} /> : <Icon size={13} />}
     </span>
   );
 }
 
-/** The state at a row's right edge: a spinner while running, a check when done. */
+/** The state at a row's right edge, as a small pill: running, failed or done. */
 function StateMark({ item }: { item: ToolItem }) {
   if (item.state === 'running') {
     return (
-      <span
-        role="status"
-        aria-label="Running"
-        className="h-3.5 w-3.5 animate-spin-fast rounded-full border-[1.5px] border-line-strong border-t-accent motion-reduce:animate-none"
-      />
+      <span role="status" className="inline-flex">
+        <StatusPill tone="accent" size="sm" pulse>
+          Running
+        </StatusPill>
+      </span>
     );
   }
   if (item.state === 'error') {
     return (
-      <span className="inline-flex h-5 items-center rounded-full bg-danger-bg px-2 text-[10.5px] font-semibold text-danger">
+      <StatusPill tone="danger" size="sm">
         Failed
-      </span>
+      </StatusPill>
     );
   }
   return (
-    <span aria-label="Done" className="grid h-4 w-4 place-items-center rounded-full text-success">
-      <CheckIcon size={11} />
+    <span className="inline-flex">
+      <span className="sr-only">Done</span>
+      <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
     </span>
   );
 }
@@ -89,13 +87,13 @@ export function ToolSteps({ items }: { items: readonly ToolItem[] }) {
   const shown = hidden ? items.slice(hidden) : items;
   return (
     <TimelineEntry>
-      <ul className="-mx-2 flex flex-col">
+      <ul className="flex flex-col gap-0.5">
         {hidden > 0 && (
           <li>
             <button
               type="button"
               onClick={() => setIsUnfolded(true)}
-              className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
+              className="flex h-7 w-full items-center gap-1.5 rounded-lg px-2.5 text-left text-[12px] font-medium text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
             >
               Show {hidden} earlier tool {hidden === 1 ? 'call' : 'calls'}
               <ChevronDownIcon size={10} />
@@ -124,13 +122,24 @@ function subagentBlocks(flow: readonly SubagentItem[]): (ToolItem[] | TextItem)[
 
 /**
  * delegate_task: the sub-agent's own work under the step, laid out like the agent's timeline
- * (its narration as prose, its calls as steps) behind a rail that marks it as the sub-agent's.
+ * (its narration as prose, its calls as flat rows), behind a left rail in the specialist's colour.
+ * Its live status dot uses the specialist's own colour, the same its avatar has on the Agents page.
  */
-function SubagentSteps({ activity }: { activity: SubagentActivity }) {
+function SubagentSteps({
+  activity,
+  specialist,
+}: {
+  activity: SubagentActivity;
+  specialist: string;
+}) {
   const blocks = useMemo(() => subagentBlocks(activity.flow), [activity.flow]);
   if (!activity.flow.length && !activity.status) return null;
+  const color = entityColor(specialist);
   return (
-    <div className="flex flex-col gap-1.5 border-l-2 border-line-2 pl-3">
+    <div
+      className="flex flex-col gap-2 border-l-2 pl-3"
+      style={{ borderColor: `color-mix(in srgb, ${color} 45%, transparent)` }}
+    >
       {blocks.length > 0 && (
         <Timeline>
           {blocks.map((block) =>
@@ -144,7 +153,7 @@ function SubagentSteps({ activity }: { activity: SubagentActivity }) {
       )}
       {activity.status && (
         <div className="flex min-w-0 items-center gap-2 px-1 text-[12px] text-ink-3">
-          <span aria-hidden className="live-dot shrink-0 scale-75" />
+          <span aria-hidden className="live-dot shrink-0 scale-75" style={{ background: color }} />
           <span className="min-w-0 truncate">{activity.status}</span>
         </div>
       )}
@@ -152,7 +161,91 @@ function SubagentSteps({ activity }: { activity: SubagentActivity }) {
   );
 }
 
-/** One tool call. Click it to open its details (result, input, files touched) underneath. */
+/** How long a sub-agent has run (live) or took. */
+function SubagentTime({ activity }: { activity: SubagentActivity }) {
+  const { startedAt, finishedAt } = activity;
+  if (startedAt === undefined) return null;
+  if (finishedAt === undefined) {
+    return <ElapsedTime startedAt={startedAt} className="text-[11px] tabular-nums text-ink-3" />;
+  }
+  return (
+    <span className="text-[11px] tabular-nums text-ink-3">
+      {formatElapsed((finishedAt - startedAt) / 1000)}
+    </span>
+  );
+}
+
+/**
+ * delegate_task as a flat row: the specialist's monogram avatar and name (as on the Agents
+ * page), the task it was given, its state, and its work beneath it on a coloured left rail.
+ */
+function DelegateStep({
+  item,
+  specialist,
+  label,
+  isNew,
+}: {
+  item: ToolItem;
+  specialist: string;
+  label: string;
+  isNew: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const isRunning = item.state === 'running';
+  const name = specialistTitle(specialist);
+  return (
+    <li className={isNew ? 'animate-enter motion-reduce:animate-none' : ''}>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        title={inlineArgs(item.args)}
+        className={`group flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-subtle ${
+          isOpen ? 'bg-subtle' : ''
+        }`}
+      >
+        <EntityAvatar name={specialist} size="xs" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className={`text-[13px] font-bold ${isRunning ? RUNNING_TEXT : 'text-ink'}`}>
+              {name}
+            </span>
+            <span className="eyebrow !text-[9.5px]">Sub-agent</span>
+            {item.subagent && <SubagentTime activity={item.subagent} />}
+          </span>
+          {label && (
+            <span className="truncate text-[12px] leading-snug text-ink-3 group-hover:text-ink-2">
+              {label}
+            </span>
+          )}
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <StateMark item={item} />
+          <ChevronRightIcon
+            size={10}
+            className={`text-ink-4 transition-transform group-hover:text-ink-3 ${isOpen ? 'rotate-90' : ''}`}
+          />
+        </span>
+      </button>
+      {isOpen && (
+        <div className="mt-0.5 rounded-lg bg-subtle px-3 pb-2 pl-[44px] pt-1">
+          <ToolDetails item={item} color={entityColor(specialist)} files={null} />
+        </div>
+      )}
+      {item.subagent && (
+        <div className="pb-1 pl-[21px] pt-1">
+          <SubagentSteps activity={item.subagent} specialist={specialist} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * One tool call as a flat row in the activity card: a tinted icon tile, the tool and its
+ * target, why it ran, then chips for what it touched and its state. Click it to open its
+ * details (result, input, files touched) underneath.
+ */
 export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: boolean }) {
   // Seen running: when it finishes, its icon pops in.
   const [wasRunning] = useState(item.state === 'running');
@@ -162,7 +255,7 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
   const meta = toolMeta(item.name, item.args);
   const delegated = item.name === 'delegate_task' ? delegateInfo(item.args) : null;
   const summary = stepSummary(item.args);
-  const reason = delegated ? delegated.label : summary.isReason ? summary.text : '';
+  const reason = summary.isReason ? summary.text : '';
   const target = meta.target || (summary.isReason ? '' : summary.text);
   const files = useMemo(
     () =>
@@ -174,16 +267,29 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
   const filesSummary = files ? commandFilesSummary(files) : '';
   const color = isError ? 'var(--danger)' : FAMILY_COLOR[meta.family];
 
+  if (delegated) {
+    return (
+      <DelegateStep
+        item={item}
+        specialist={delegated.specialist}
+        label={delegated.label}
+        isNew={isNew}
+      />
+    );
+  }
+
   return (
-    <li className={isNew ? 'animate-enter motion-reduce:animate-none' : ''}>
+    <li
+      className={`rounded-lg transition-colors ${isOpen ? 'bg-subtle' : ''} ${
+        isNew ? 'animate-enter motion-reduce:animate-none' : ''
+      }`}
+    >
       <button
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
         title={reason ? inlineArgs(item.args) : undefined}
-        className={`group flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-subtle ${
-          isOpen ? 'bg-subtle' : ''
-        }`}
+        className="group flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-subtle"
       >
         <ToolNode item={item} pop={wasRunning && !isRunning} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -191,14 +297,6 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
             <span className={`shrink-0 font-semibold ${isRunning ? RUNNING_TEXT : 'text-ink'}`}>
               {meta.label}
             </span>
-            {delegated && (
-              <span
-                className="shrink-0 rounded-md border px-1.5 text-[10.5px] font-semibold leading-[18px]"
-                style={tint(FAMILY_COLOR.agent, 10)}
-              >
-                {specialistTitle(delegated.specialist)}
-              </span>
-            )}
             {target && (
               <span className="min-w-0 truncate font-mono text-[11.5px] text-ink-3">{target}</span>
             )}
@@ -211,10 +309,9 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {filesSummary && (
-            <span className="inline-flex h-5 items-center gap-1 rounded-full bg-surface-2 px-2 text-[10.5px] font-semibold text-ink-2">
-              <FileTintIcon size={10} />
+            <Chip variant="muted" size="sm" icon={<FileTintIcon size={10} />}>
               {filesSummary}
-            </span>
+            </Chip>
           )}
           <StateMark item={item} />
           <ChevronRightIcon
@@ -223,13 +320,8 @@ export function ToolStep({ item, isNew = false }: { item: ToolItem; isNew?: bool
           />
         </span>
       </button>
-      {item.subagent && (
-        <div className="pb-1.5 pl-[18px] pr-2 pt-0.5">
-          <SubagentSteps activity={item.subagent} />
-        </div>
-      )}
       {isOpen && (
-        <div className="pb-1 pl-[38px] pr-2">
+        <div className="px-3 pb-2 pl-[48px] pt-0.5">
           <ToolDetails item={item} color={color} files={filesSummary ? files : null} />
         </div>
       )}

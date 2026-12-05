@@ -1,6 +1,7 @@
 import { PAGE_TAB, type ViewTab } from '../customize/pageTabs';
 import { PANEL_TAB_LABEL } from '../panel/panelTabs';
-import { NAV_COUNT, NAV_GROUP_LABEL, navIconClass, navRowClass } from './sidebarNav';
+import { Chip, SectionLabel } from '../../components/ui';
+import { NAV_COUNT, NAV_SECTION_LABEL, navIconClass, navRowClass } from './sidebarNav';
 
 /** Files changed since the last commit (`useGitChangeCount`), as the Git diff row and tab show. */
 export interface GitChanges {
@@ -22,17 +23,48 @@ export function LiveDot() {
   );
 }
 
+/**
+ * A sidebar row's count, as a kit chip: muted, or tinted on the selected row. The full meaning
+ * is in `title` and in hidden text, so a screen reader hears more than a bare number.
+ */
+export function NavCount({
+  value,
+  title,
+  isActive = false,
+}: {
+  value: string | number;
+  title: string;
+  isActive?: boolean;
+}) {
+  return (
+    <Chip
+      size="sm"
+      variant={isActive ? 'tinted' : 'muted'}
+      title={title}
+      srLabel={` (${title})`}
+      className={NAV_COUNT}
+    >
+      {value}
+    </Chip>
+  );
+}
+
 /** Git diff's count of changed files (on its sidebar row and its tab); nothing when none. */
-export function GitChangeCount({ changes }: { changes: GitChanges | null }) {
+export function GitChangeCount({
+  changes,
+  isActive = false,
+}: {
+  changes: GitChanges | null;
+  isActive?: boolean;
+}) {
   if (!changes || changes.count === 0) return null;
   const count = `${changes.count}${changes.isTruncated ? '+' : ''}`;
   return (
-    <span
+    <NavCount
+      value={count}
       title={`${count} ${changes.count === 1 ? 'file' : 'files'} changed`}
-      className={NAV_COUNT}
-    >
-      {count}
-    </span>
+      isActive={isActive}
+    />
   );
 }
 
@@ -61,10 +93,10 @@ export function ViewNav({
   if (views.length === 0) return null;
   return (
     <div role="group" aria-labelledby="view-nav-label">
-      <span id="view-nav-label" className={NAV_GROUP_LABEL}>
+      <SectionLabel id="view-nav-label" as="p" className={NAV_SECTION_LABEL}>
         Workspace
-      </span>
-      <div className="flex flex-col">
+      </SectionLabel>
+      <div className="flex flex-col gap-px">
         {views.map((view) => {
           const isActive = active === view;
           const label = PANEL_TAB_LABEL[view];
@@ -79,11 +111,11 @@ export function ViewNav({
               className={navRowClass(isActive)}
             >
               <span aria-hidden className={navIconClass(isActive)}>
-                <Icon size={12} />
+                <Icon size={11} />
               </span>
               <span className="min-w-0 flex-1 truncate">{label}</span>
               {view === 'tree' && isTreeLive && <LiveDot />}
-              {view === 'git' && <GitChangeCount changes={gitChanges} />}
+              {view === 'git' && <GitChangeCount changes={gitChanges} isActive={isActive} />}
             </button>
           );
         })}

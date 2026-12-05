@@ -91,11 +91,11 @@ function ResultBody({
     [view, isError],
   );
   if (!text.trim()) {
-    return <p className="py-1 text-[12px] italic text-ink-4">No output.</p>;
+    return <p className="px-1 py-1 text-[12px] italic text-ink-4">No output.</p>;
   }
   return (
     <pre
-      className={`overflow-auto whitespace-pre-wrap py-0.5 font-mono text-[12px] leading-[1.65] [overflow-wrap:anywhere] ${
+      className={`overflow-auto whitespace-pre-wrap rounded-lg border border-line-2 bg-surface px-3 py-2 font-mono text-[12px] leading-[1.65] [overflow-wrap:anywhere] ${
         isExpanded ? '' : 'max-h-[300px]'
       } ${isError ? 'text-danger' : 'text-ink-2'}`}
     >
@@ -153,12 +153,10 @@ function CommandFileList({ files }: { files: CommandFiles }) {
     },
   ].filter((group) => group.rows.length > 0);
   return (
-    <div className="flex flex-col gap-2.5 py-0.5">
+    <div className="flex flex-col gap-2.5 rounded-lg border border-line-2 bg-surface px-3 py-2">
       {groups.map((group) => (
         <section key={group.title}>
-          <h4 className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-4">
-            {group.title}
-          </h4>
+          <h4 className="eyebrow mb-0.5 !text-[10px]">{group.title}</h4>
           <ul>{group.rows}</ul>
           {group.more > 0 && <p className="pl-5 text-[11px] text-ink-3">+{group.more} more</p>}
         </section>
@@ -216,8 +214,7 @@ export function ToolDetails({
   const canExpand = active === 'result' && !isRunning && lines > 14;
 
   return (
-    <div
-      className="mb-1.5 animate-enter motion-reduce:animate-none">
+    <div className="mb-1.5 animate-enter motion-reduce:animate-none">
       <div className="flex h-8 items-center gap-4 border-b border-line-2">
         <div
           role="tablist"
@@ -233,7 +230,7 @@ export function ToolDetails({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setTab(t.id)}
-                className={`relative -mb-px flex items-center gap-1.5 border-b-2 text-[11.5px] font-semibold transition-colors ${
+                className={`relative -mb-px flex items-center gap-1.5 border-b-2 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                   isActive ? 'text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'
                 }`}
                 style={
@@ -244,7 +241,7 @@ export function ToolDetails({
               >
                 {t.label}
                 {t.count !== undefined && (
-                  <span className="rounded-full bg-surface-2 px-1.5 text-[10px] leading-4 tabular-nums text-ink-3">
+                  <span className="rounded-full border border-line bg-surface px-1.5 text-[10px] leading-4 tabular-nums text-ink-3">
                     {t.count}
                   </span>
                 )}
@@ -305,7 +302,7 @@ export function ToolDetails({
         {active === 'files' && files && <CommandFileList files={files} />}
         {active === 'result' &&
           (isRunning ? (
-            <p className="flex items-center gap-2 py-1 text-[12px] text-ink-3">
+            <p className="flex items-center gap-2 px-1 py-1 text-[12px] text-ink-3">
               <span aria-hidden className="live-dot scale-75" />
               Waiting for output…
             </p>

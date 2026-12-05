@@ -1,32 +1,44 @@
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import type { McpServerState, McpServerStatus } from '@app/shared';
-import { Badge, type BadgeTone } from '../../components/Badge';
+import { Button } from '../../components/Button';
 import { Spinner } from '../../components/Spinner';
 import { Switch } from '../../components/Switch';
+import {
+  Chip,
+  DetailBlock,
+  DetailPane,
+  DetailRow,
+  DetailRows,
+  EntityRow,
+  IconTile,
+  MetaDot,
+  StatusPill,
+  ToggleRow,
+  type StatusTone,
+} from '../../components/ui';
 import { plural } from '../../lib/format';
 import {
-  ChevronRightIcon,
   EditIcon,
   RefreshIcon,
   ServerIcon,
+  ShieldIcon,
   TerminalIcon,
+  WarnIcon,
   WrenchIcon,
 } from '../../lib/icons';
 
-const STATE: Record<McpServerState, { dot: string; label: string; tone: BadgeTone }> = {
-  connected: { dot: 'bg-success-line', label: 'Running', tone: 'green' },
-  error: { dot: 'bg-danger-line', label: "Didn't start", tone: 'red' },
-  disabled: { dot: 'bg-ink-4', label: 'Off', tone: 'grey' },
-  untrusted: { dot: 'bg-warn-line', label: 'Needs review', tone: 'yellow' },
+type Tile = 'soft' | 'muted' | 'warning' | 'danger';
+
+const STATE: Record<McpServerState, { label: string; tone: StatusTone; tile: Tile }> = {
+  connected: { label: 'Running', tone: 'success', tile: 'soft' },
+  error: { label: "Didn't start", tone: 'danger', tile: 'danger' },
+  disabled: { label: 'Off', tone: 'neutral', tile: 'muted' },
+  untrusted: { label: 'Needs review', tone: 'warning', tile: 'warning' },
 };
 
 const TRANSPORT_LABEL = { stdio: 'Local', http: 'HTTP', sse: 'SSE' } as const;
 
 const BUSY_TITLE = 'Wait for the agent to finish';
-
-/** Small row actions: shown on hover or focus (always on touch screens). */
-const ACTION =
-  'grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-3 opacity-0 transition hover:bg-surface-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed [@media(hover:none)]:opacity-100';
 
 /** What starts the server: its command line, or its URL. */
 function launchLine(server: McpServerStatus): string {
@@ -34,11 +46,118 @@ function launchLine(server: McpServerStatus): string {
   return [server.config.command ?? '', ...(server.config.args ?? [])].join(' ');
 }
 
+/** The server's face: a server (or, for a tool plugin, a terminal) in a tile tinted by state. */
+function ServerTile({
+  server,
+  isPlugin,
+  size,
+}: {
+  server: McpServerStatus;
+  isPlugin: boolean;
+  size: 'md' | 'lg';
+}) {
+  const iconSize = size === 'lg' ? 20 : 15;
+  return (
+    <IconTile size={size} tone={STATE[server.state].tile}>
+      {isPlugin ? <TerminalIcon size={iconSize} /> : <ServerIcon size={iconSize} />}
+    </IconTile>
+  );
+}
+
 /**
- * One MCP server: icon with a status dot, name, state and transport badges, how it starts,
- * actions and its on/off switch. Its tools fold open as a table with "Always allow" switches.
+ * One MCP server in the roster: its state-tinted tile, name, how it starts, a status pill and
+ * chips, and its on/off switch (beside the row's button, not inside it). Picking the row shows
+ * the server's details; on a narrow column `children` (the detail) opens under it.
  */
 export function McpServerRow({
+  server,
+  index,
+  isPlugin,
+  isBusy,
+  pending,
+  selected,
+  expanded,
+  onSelect,
+  onToggle,
+  children,
+}: {
+  server: McpServerStatus;
+  index: number;
+  isPlugin: boolean;
+  isBusy: boolean;
+  pending: string | null;
+  selected: boolean;
+  expanded?: boolean;
+  onSelect: () => void;
+  onToggle: (isOn: boolean) => void;
+  children?: ReactNode;
+}) {
+  const state = STATE[server.state];
+  const isOn = server.state !== 'disabled';
+  const allowedCount = server.tools.filter((tool) => tool.isAutoApproved).length;
+  return (
+    <EntityRow
+      index={index}
+      name={server.name}
+      title={<span className="font-mono">{server.name}</span>}
+      description={
+        <span className="block truncate font-mono text-[11.5px] text-ink-3">
+          {launchLine(server)}
+        </span>
+      }
+      avatar={<ServerTile server={server} isPlugin={isPlugin} size="md" />}
+      selected={selected}
+      expanded={expanded}
+      onSelect={onSelect}
+      className={`[&>button]:pr-16 ${isOn ? '' : '[&>button]:bg-subtle'}`}
+      chips={
+        <>
+          <StatusPill size="sm" tone={state.tone} pulse={server.state === 'connected'}>
+            {state.label}
+          </StatusPill>
+          <Chip size="sm" variant="muted">
+            {TRANSPORT_LABEL[server.transport]}
+          </Chip>
+          {server.tools.length > 0 && (
+            <Chip
+              size="sm"
+              variant={allowedCount ? 'tinted' : 'muted'}
+              icon={<WrenchIcon size={10} />}
+            >
+              {plural(server.tools.length, 'tool')}
+              {allowedCount ? ` · ${allowedCount} allowed` : ''}
+            </Chip>
+          )}
+          {isPlugin && (
+            <Chip size="sm" variant="coral">
+              your tool
+            </Chip>
+          )}
+        </>
+      }
+      adornment={
+        // A sibling of the row's button (a switch can't sit inside a button), over its corner.
+        <span className="absolute right-3 top-3.5 z-10">
+          <Switch
+            isOn={isOn}
+            onChange={onToggle}
+            disabled={isBusy || pending !== null}
+            label={isOn ? `Turn ${server.name} off` : `Turn ${server.name} on`}
+            title={isBusy ? BUSY_TITLE : isOn ? 'Turn off here' : 'Turn on here'}
+          />
+        </span>
+      }
+    >
+      {children}
+    </EntityRow>
+  );
+}
+
+/**
+ * The picked server: state, how it starts (everything that decides what runs while it needs a
+ * review), its error, Restart / Edit / Open in Tools, and its tools with "Always allow" switches.
+ */
+export function McpServerDetail({
   server,
   isBusy,
   pending,
@@ -64,7 +183,6 @@ export function McpServerRow({
   /** opens the server's form (shared by every workspace) */
   onEdit: () => void;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
   const state = STATE[server.state];
   const isOn = server.state !== 'disabled';
   const isLocked = isBusy || pending !== null;
@@ -72,178 +190,187 @@ export function McpServerRow({
   const allowedCount = server.tools.filter((tool) => tool.isAutoApproved).length;
   const canRestart = server.state === 'connected' || server.state === 'error';
   const needsReview = server.state === 'untrusted';
-  const hasTools = server.tools.length > 0;
   // Variables can change what a command does (NODE_OPTIONS, PATH...), so a review shows them;
   // header values are usually tokens, so only their names.
   const envLines = [
     ...Object.entries(server.config.env ?? {}).map(([key, value]) => `env ${key}=${value}`),
     ...Object.keys(server.config.headers ?? {}).map((key) => `header ${key}: …`),
   ];
-  const toolsTitle = `${plural(server.tools.length, 'tool')} · ${
-    allowedCount ? `${allowedCount} always allowed` : 'each asks before it runs'
-  }`;
+  const envNames = [
+    ...Object.keys(server.config.env ?? {}),
+    ...Object.keys(server.config.headers ?? {}),
+  ];
 
   return (
-    <li className={isOn ? '' : 'bg-subtle'}>
-      <div className="group flex items-start gap-3 px-4 py-3.5">
-        <span
-          aria-hidden
-          className={`relative mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
-            isOn ? 'bg-accent-soft text-accent-2' : 'bg-surface-2 text-ink-3'
-          }`}
-        >
-          {isPlugin ? <TerminalIcon size={15} /> : <ServerIcon size={15} />}
-          <span
-            title={state.label}
-            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface ${state.dot}`}
-          />
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="truncate font-mono text-[13px] font-semibold text-ink">
-              {server.name}
-            </span>
-            <Badge tone={state.tone} className="h-4 px-1.5 text-[10.5px]">
-              {state.label}
-            </Badge>
-            <Badge tone="grey" className="h-4 px-1.5 text-[10.5px]">
-              {TRANSPORT_LABEL[server.transport]}
-            </Badge>
-            {isPlugin && (
-              <Badge tone="blue" className="h-4 px-1.5 text-[10.5px]">
-                your tool
-              </Badge>
-            )}
-          </div>
-          <div className="mt-1 truncate font-mono text-[11.5px] text-ink-3" title={line}>
-            {line}
-          </div>
-
-          {hasTools && (
-            <button
-              type="button"
-              onClick={() => setIsOpen((open) => !open)}
-              aria-expanded={isOpen}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 -ml-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
-            >
-              <ChevronRightIcon
-                size={10}
-                className={`transition-transform ${isOpen ? 'rotate-90' : ''}`}
-              />
-              {toolsTitle}
-            </button>
+    <DetailPane
+      title={server.name}
+      avatar={<ServerTile server={server} isPlugin={isPlugin} size="lg" />}
+      meta={
+        <>
+          <span>{TRANSPORT_LABEL[server.transport]} server</span>
+          <MetaDot />
+          <span>{plural(server.tools.length, 'tool')}</span>
+          {isPlugin && (
+            <>
+              <MetaDot />
+              <span>your tool</span>
+            </>
           )}
-        </div>
-
-        <span className="flex shrink-0 items-center gap-1">
-          {isPlugin && onOpenTools && (
-            <button
-              type="button"
-              onClick={onOpenTools}
-              className={ACTION}
-              aria-label={`Open ${server.name} in Tools`}
-              title="Open in Tools"
-            >
-              <WrenchIcon size={12} />
-            </button>
-          )}
+        </>
+      }
+      badges={
+        <StatusPill size="sm" tone={state.tone} pulse={server.state === 'connected'}>
+          {state.label}
+        </StatusPill>
+      }
+      actions={
+        <>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={onEdit}
+            disabled={isBusy}
+            title={isBusy ? BUSY_TITLE : 'Edit (changes it in every workspace)'}
+            aria-label={`Edit ${server.name}`}
+          >
+            <EditIcon size={12} /> Edit
+          </Button>
           {canRestart && (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="soft"
               onClick={onRestart}
               disabled={isLocked}
-              aria-label={`Restart ${server.name}`}
               title={isBusy ? BUSY_TITLE : 'Restart the server'}
-              className={ACTION}
+              aria-label={`Restart ${server.name}`}
             >
               {pending === `restart:${server.name}` ? (
                 <Spinner size={11} />
               ) : (
                 <RefreshIcon size={12} />
               )}
-            </button>
+              Restart
+            </Button>
           )}
-          {isBusy ? (
-            <span title={BUSY_TITLE} className={`${ACTION} cursor-not-allowed`}>
-              <EditIcon size={12} />
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={onEdit}
-              aria-label={`Edit ${server.name}`}
-              title="Edit (changes it in every workspace)"
-              className={ACTION}
+          {isPlugin && onOpenTools && (
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={onOpenTools}
+              aria-label={`Open ${server.name} in Tools`}
+              title="Open in Tools"
             >
-              <EditIcon size={12} />
-            </button>
+              <WrenchIcon size={12} /> Open in Tools
+            </Button>
           )}
-          <span className="ml-2">
+        </>
+      }
+    >
+      <div className="border-t border-line-2">
+        <ToggleRow
+          label="Use in this workspace"
+          hint={
+            isOn
+              ? 'On: the agent gets its tools from your next message.'
+              : 'Off here. Other workspaces keep their own choice.'
+          }
+          control={
             <Switch
               isOn={isOn}
               onChange={onToggle}
               disabled={isLocked}
-              label={isOn ? `Turn ${server.name} off` : `Turn ${server.name} on`}
+              label={`Use ${server.name} in this workspace`}
               title={isBusy ? BUSY_TITLE : isOn ? 'Turn off here' : 'Turn on here'}
             />
-          </span>
-        </span>
+          }
+        />
       </div>
 
-      {needsReview && envLines.length > 0 && (
-        // Under review, show everything that decides what runs: no truncation.
-        <dl className="mx-4 mb-3 ml-16 flex flex-col gap-0.5 rounded-lg bg-warn-bg px-3 py-2 font-mono text-[11.5px] text-ink-2 [overflow-wrap:anywhere]">
-          <dd>{line}</dd>
-          {envLines.map((entry) => (
-            <dd key={entry} className="text-ink-3">
-              {entry}
-            </dd>
-          ))}
-        </dl>
-      )}
+      <DetailRows>
+        <DetailRow
+          icon={
+            server.transport === 'stdio' ? <TerminalIcon size={12} /> : <ServerIcon size={12} />
+          }
+          label={server.transport === 'stdio' ? 'Command' : 'URL'}
+        >
+          {needsReview && envLines.length > 0 ? (
+            // Under review, show everything that decides what runs: no truncation.
+            <div className="flex flex-col gap-0.5 rounded-lg bg-warn-bg px-3 py-2 font-mono text-[11.5px] text-ink-2 [overflow-wrap:anywhere]">
+              <span>{line}</span>
+              {envLines.map((entry) => (
+                <span key={entry} className="text-ink-3">
+                  {entry}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <code className="block font-mono text-[12px] text-ink-2 [overflow-wrap:anywhere]">
+              {line || '—'}
+            </code>
+          )}
+        </DetailRow>
+        {!needsReview && envNames.length > 0 && (
+          <DetailRow icon={<ShieldIcon size={12} />} label="Variables">
+            <span className="flex flex-wrap gap-1.5">
+              {envNames.map((key) => (
+                <Chip key={key} size="sm" variant="muted" className="font-mono">
+                  {key}
+                </Chip>
+              ))}
+            </span>
+          </DetailRow>
+        )}
+      </DetailRows>
 
       {server.error && (
-        <pre className="mb-3 ml-16 mr-4 max-h-28 overflow-auto whitespace-pre-wrap rounded-lg border-l-[3px] border-l-danger-line bg-danger-bg px-3 py-2 font-mono text-[11px] leading-relaxed text-danger [overflow-wrap:anywhere]">
-          {server.error}
-        </pre>
+        <DetailBlock icon={<WarnIcon size={12} />} label="Error">
+          <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-danger [overflow-wrap:anywhere]">
+            {server.error}
+          </pre>
+        </DetailBlock>
       )}
 
-      {hasTools && isOpen && (
-        <div className="mb-3 ml-16 mr-4 overflow-hidden rounded-xl border border-line-2 bg-surface">
-          <div className="flex items-center justify-between border-b border-line-2 bg-subtle px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-3">
-            <span>Tool</span>
-            <span>Always allow</span>
+      {server.tools.length > 0 && (
+        <DetailBlock
+          icon={<WrenchIcon size={12} />}
+          label="Tools"
+          aside={allowedCount ? `${allowedCount} always allowed` : 'each asks before it runs'}
+        >
+          <div className="-mx-4 -my-3.5 sm:-mx-5">
+            <div className="flex items-center justify-between border-b border-line-2 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-3 sm:px-5">
+              <span>Tool</span>
+              <span>Always allow</span>
+            </div>
+            <ul className="divide-y divide-line-2">
+              {server.tools.map((tool) => (
+                <li key={tool.name} className="flex items-center gap-3 px-4 py-2 sm:px-5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono text-[12px] text-ink">{tool.name}</div>
+                    {tool.description && (
+                      <div className="truncate text-[11.5px] text-ink-3" title={tool.description}>
+                        {tool.description}
+                      </div>
+                    )}
+                  </div>
+                  <Switch
+                    isOn={tool.isAutoApproved}
+                    onChange={(next) => onAutoApprove(tool.name, next)}
+                    disabled={isLocked}
+                    label={`Always allow ${tool.name}`}
+                    title={
+                      isBusy
+                        ? BUSY_TITLE
+                        : tool.isAutoApproved
+                          ? 'Runs without asking'
+                          : 'Asks before each run'
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="divide-y divide-line-2">
-            {server.tools.map((tool) => (
-              <li key={tool.name} className="flex items-center gap-3 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-[12px] text-ink">{tool.name}</div>
-                  {tool.description && (
-                    <div className="truncate text-[11.5px] text-ink-3" title={tool.description}>
-                      {tool.description}
-                    </div>
-                  )}
-                </div>
-                <Switch
-                  isOn={tool.isAutoApproved}
-                  onChange={(next) => onAutoApprove(tool.name, next)}
-                  disabled={isLocked}
-                  label={`Always allow ${tool.name}`}
-                  title={
-                    isBusy
-                      ? BUSY_TITLE
-                      : tool.isAutoApproved
-                        ? 'Runs without asking'
-                        : 'Asks before each run'
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+        </DetailBlock>
       )}
-    </li>
+    </DetailPane>
   );
 }

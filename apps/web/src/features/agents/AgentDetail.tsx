@@ -1,7 +1,8 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import type { SpecialistInfo } from '@app/shared';
 import { Button } from '../../components/Button';
 import { Markdown } from '../../components/Markdown';
+import { DetailRow } from '../../components/ui';
 import { replyTime } from '../../lib/format';
 import {
   ChevronDownIcon,
@@ -107,13 +108,13 @@ export function AgentDetail({
       </header>
 
       <dl className="divide-y divide-line-2 border-t border-line-2">
-        <Row icon={<TargetIcon size={13} />} label="Called when">
+        <DetailRow icon={<TargetIcon size={13} />} label="Called when">
           <p className="text-[13.5px] leading-relaxed text-ink">{specialist.description}</p>
-        </Row>
-        <Row icon={<WrenchIcon size={13} />} label="Can use">
+        </DetailRow>
+        <DetailRow icon={<WrenchIcon size={13} />} label="Can use">
           <CapabilityChips groups={specialist.toolGroups} readOnly={specialist.readOnly} />
-        </Row>
-        <Row icon={<SparkIcon size={13} />} label="Runs on">
+        </DetailRow>
+        <DetailRow icon={<SparkIcon size={13} />} label="Runs on">
           <p className="text-[13px] text-ink">
             {modelName}
             <span className="text-ink-3">
@@ -121,23 +122,11 @@ export function AgentDetail({
               · {specialist.model === 'review' ? 'the reviewer’s model' : 'the sub-agent model'}
             </span>
           </p>
-        </Row>
+        </DetailRow>
       </dl>
 
       <RoleSection role={role} onEdit={onEdit} />
     </article>
-  );
-}
-
-function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1.5 px-5 py-3.5 sm:grid-cols-[120px_1fr] sm:gap-4">
-      <dt className="flex items-center gap-1.5 self-start pt-0.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-ink-3">
-        {icon}
-        {label}
-      </dt>
-      <dd className="min-w-0">{children}</dd>
-    </div>
   );
 }
 

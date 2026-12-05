@@ -1,12 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { AppInfo, Workspace, WorkspaceGroup, WorkspaceLayout } from '@app/shared';
 import { AccountMenu } from '../auth/AccountMenu';
 import { SidebarLinks } from '../chat/SidebarLinks';
 import { SidebarResizer } from '../chat/SidebarResizer';
+import { NAV_SECTION_LABEL } from '../chat/sidebarNav';
 import type { useSidebarWidth } from '../chat/useSidebarWidth';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
 import { IconButton } from '../../components/IconButton';
+import { SectionLabel } from '../../components/ui';
 import type { RowMenuItem } from '../../components/RowMenu';
 import { Brand } from '../../layout/Brand';
 import { ThemeToggle } from '../../layout/ThemeToggle';
@@ -269,7 +271,7 @@ export function WorkspaceSidebar({
     <nav
       id="workspace-sidebar"
       aria-label="Workspaces"
-      className="relative z-10 hidden min-h-0 flex-col overflow-hidden border-r border-line-2 bg-subtle xl:flex"
+      className="relative z-10 hidden min-h-0 flex-col overflow-hidden border-r border-line bg-subtle xl:flex"
     >
       {!isCollapsed && (
         <SidebarResizer
@@ -280,7 +282,7 @@ export function WorkspaceSidebar({
         />
       )}
       <div
-        className={`titlebar flex h-12 shrink-0 items-center border-b border-line ${
+        className={`titlebar flex h-14 shrink-0 items-center border-b border-line-2 ${
           isCollapsed ? 'justify-center' : 'gap-1 pl-[calc(1rem+var(--titlebar-inset))] pr-2'
         }`}
       >
@@ -321,7 +323,7 @@ export function WorkspaceSidebar({
           <label className="group/search relative flex items-center">
             <span className="sr-only">Search workspaces</span>
             <SearchIcon
-              size={14}
+              size={13}
               className="pointer-events-none absolute left-2.5 text-ink-3 transition-colors group-focus-within/search:text-accent"
             />
             <input
@@ -335,7 +337,7 @@ export function WorkspaceSidebar({
                 event.preventDefault();
                 navigate(`/workspaces/${firstMatch.id}`);
               }}
-              className="h-7 w-full rounded-md border border-line bg-surface pl-8 pr-7 text-[12.5px] text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-line-strong [&::-webkit-search-cancel-button]:hidden"
+              className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-7 text-[12.5px] text-ink outline-none transition-colors placeholder:text-ink-3 hover:border-line-strong focus:border-accent focus:ring-1 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button
@@ -353,13 +355,13 @@ export function WorkspaceSidebar({
 
       <div
         className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:thin] ${
-          isCollapsed ? 'px-2 py-3' : 'px-1.5 pb-2 pt-2'
+          isCollapsed ? 'px-2 py-3' : 'px-2 pb-2 pt-1'
         }`}
         style={isCollapsed ? undefined : { minWidth: EXPANDED_MIN_WIDTH }}
         {...dropZone('list', elsewhere)}
       >
         {isCollapsed ? (
-          <ul className="flex flex-col items-center gap-1.5">
+          <ul className="flex flex-col items-center gap-2">
             {/* Folders as one icon each (hover shows what's inside), then the loose workspaces. */}
             {arranged.folders.map(({ group, workspaces: inside }) => (
               <RailFolder
@@ -371,33 +373,37 @@ export function WorkspaceSidebar({
               />
             ))}
             {arranged.folders.length > 0 && arranged.loose.length > 0 && (
-              <li className="my-0.5 w-8 border-t border-line" aria-hidden="true" />
+              <li className="my-0.5 w-6 border-t border-line" aria-hidden="true" />
             )}
             {arranged.loose.map((workspace) => row(workspace, false))}
           </ul>
         ) : (
           <>
-            <div className="flex items-center pb-0.5 pl-2.5">
-              <p className="flex-1 text-[10.5px] font-semibold uppercase tracking-wider text-ink-3">
-                {needle ? `${arranged.shown} of ${workspaces.length}` : 'Workspaces'}
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsCreating(true)}
-                aria-label="New folder"
-                title="New folder"
-                className="grid h-5 w-5 place-items-center rounded text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
-              >
-                <FolderPlusIcon size={13} />
-              </button>
-            </div>
+            <SectionLabel
+              as="h2"
+              count={needle ? undefined : workspaces.length}
+              className={`${NAV_SECTION_LABEL} pr-0.5`}
+              aside={
+                <button
+                  type="button"
+                  onClick={() => setIsCreating(true)}
+                  aria-label="New folder"
+                  title="New folder"
+                  className="grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <FolderPlusIcon size={13} />
+                </button>
+              }
+            >
+              {needle ? `${arranged.shown} of ${workspaces.length}` : 'Workspaces'}
+            </SectionLabel>
             {isCreating && <FolderNameInput label="New folder name" onDone={createFolder} />}
             {needle && arranged.shown === 0 && arranged.folders.length === 0 && (
               <p className="px-2 py-2 text-[12.5px] text-ink-3">
                 No workspaces match “{query.trim()}”
               </p>
             )}
-            <ul className="flex flex-col">
+            <ul className="flex flex-col gap-px">
               {arranged.folders.map(({ group, workspaces: inside }, index) => {
                 // A search opens every folder it found something in.
                 const isOpen = isFolderOpen(group.id);
@@ -432,12 +438,12 @@ export function WorkspaceSidebar({
                       />
                     )}
                     {isOpen && inside.length > 0 && (
-                      <ul className="flex flex-col">
+                      <ul className="flex flex-col gap-px">
                         {inside.map((workspace) => row(workspace, true))}
                       </ul>
                     )}
                     {isOpen && inside.length === 0 && !needle && (
-                      <p className="py-1 pl-[30px] pr-2 text-[12px] leading-[18px] text-ink-4">
+                      <p className="py-1.5 pl-[30px] pr-2 text-[12px] leading-snug text-ink-3">
                         Drag a workspace here, or use its ⋯ menu.
                       </p>
                     )}
@@ -446,17 +452,17 @@ export function WorkspaceSidebar({
               })}
             </ul>
             {arranged.folders.length > 0 && arranged.loose.length > 0 && (
-              <div className="mx-2 my-1 border-t border-line" aria-hidden="true" />
+              <div className="mx-2.5 my-2 border-t border-line-2" aria-hidden="true" />
             )}
             <ul
-              className={`flex flex-col rounded-md transition-shadow ${
+              className={`flex flex-col gap-px rounded-lg transition-shadow ${
                 isTopDrop ? 'ring-1 ring-accent' : ''
               }`}
             >
               {arranged.loose.map((workspace) => row(workspace, false))}
             </ul>
             {isTopDrop && (
-              <p className="px-2 py-1.5 text-[12px] text-accent">
+              <p className="px-2.5 py-1.5 text-[12px] font-semibold text-accent">
                 Drop to take it out of its folder
               </p>
             )}
@@ -465,25 +471,25 @@ export function WorkspaceSidebar({
       </div>
 
       {isCollapsed ? (
-        <div className="flex shrink-0 flex-col items-center gap-1 border-t border-line p-2">
+        <div className="flex shrink-0 flex-col items-center gap-1 border-t border-line-2 p-2">
           <RailLink
             to="/workspaces/new"
             from={current ? `/workspaces/${current.id}` : '/'}
             label="New workspace"
           >
-            <PlusIcon size={12} />
+            <PlusIcon size={11} />
           </RailLink>
           <RailLink
             to="/settings/models"
             from={current ? `/workspaces/${current.id}` : '/'}
             label="Preferences"
           >
-            <GearIcon size={12} />
+            <GearIcon size={11} />
           </RailLink>
           <ThemeToggle size="sm" />
         </div>
       ) : (
-        <div className="shrink-0 border-t border-line" style={{ minWidth: EXPANDED_MIN_WIDTH }}>
+        <div className="shrink-0 border-t border-line-2" style={{ minWidth: EXPANDED_MIN_WIDTH }}>
           <SidebarLinks info={info} error={infoError} only="app" />
           <AccountMenu />
         </div>
@@ -513,20 +519,30 @@ function RailLink({
   label: string;
   children: ReactNode;
 }) {
-  const icon = (
-    <span className="grid h-6 w-6 place-items-center rounded-lg bg-accent-soft text-accent-2">
-      {children}
-    </span>
-  );
+  const { pathname } = useLocation();
+  // Preferences stays marked on any of its pages (/settings/models, /settings/mcp, ...).
+  const isActive = to.startsWith('/settings/')
+    ? pathname.startsWith('/settings/')
+    : pathname === to;
   return (
     <Link
       to={to}
       state={{ from }}
       aria-label={label}
       title={label}
-      className="grid h-10 w-10 place-items-center rounded-xl transition-colors hover:bg-surface-2"
+      aria-current={isActive ? 'page' : undefined}
+      className="group/rail grid h-10 w-10 place-items-center rounded-xl transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
-      {icon}
+      {/* The same 20px icon tile as the sidebar rows, filled with the accent when open. */}
+      <span
+        className={`grid h-5 w-5 place-items-center rounded-md transition-colors ${
+          isActive
+            ? 'bg-accent text-on-accent'
+            : 'bg-surface-2 text-ink-3 group-hover/rail:text-ink'
+        }`}
+      >
+        {children}
+      </span>
     </Link>
   );
 }

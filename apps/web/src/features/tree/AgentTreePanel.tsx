@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
+import { EmptyState } from '../../components/ui';
 import { formatElapsed, plural, shorten } from '../../lib/format';
 import { AgentTreeIcon, CollapseIcon, DashIcon, ExpandIcon, PlusIcon } from '../../lib/icons';
 import { useNow } from '../../lib/useNow';
@@ -59,42 +60,21 @@ function RunSummary({ request, seconds }: { request: RequestNode; seconds: numbe
   );
 }
 
-function EmptyState({ onOpenChat }: { onOpenChat: () => void }) {
+function NoActivity({ onOpenChat }: { onOpenChat: () => void }) {
   return (
     <div className="grid h-full place-items-center bg-bg p-6">
-      <div className="flex animate-fade-in flex-col items-center gap-4 text-center">
-        <svg
-          width="120"
-          height="36"
-          viewBox="0 0 120 36"
-          aria-hidden="true"
-          className="text-accent"
-        >
-          <path
-            d="M60 8 C60 22 18 14 18 28 M60 8 V28 M60 8 C60 22 102 14 102 28"
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity="0.35"
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
-          />
-          <circle cx="60" cy="8" r="5" fill="currentColor" />
-          <circle cx="18" cy="28" r="4" fill="currentColor" fillOpacity="0.55" />
-          <circle cx="60" cy="28" r="4" fill="currentColor" fillOpacity="0.55" />
-          <circle cx="102" cy="28" r="4" fill="currentColor" fillOpacity="0.55" />
-        </svg>
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-accent-2">
-          <AgentTreeIcon size={28} />
-        </span>
-        <h2 className="text-lg font-bold text-ink">No agent activity yet</h2>
-        <p className="max-w-sm text-[13px] leading-relaxed text-ink-3">
-          Send a request in Chat. The main agent and any sub-agents it starts appear here as they
-          work, with each one&apos;s progress to completion.
-        </p>
-        <Button variant="primary" onClick={onOpenChat}>
-          Go to chat
-        </Button>
-      </div>
+      <EmptyState
+        align="center"
+        className="w-full max-w-md animate-fade-in"
+        icon={<AgentTreeIcon size={20} />}
+        title="No agent activity yet"
+        text="Send a request in Chat. The main agent and any sub-agents it delegates to appear here as they work, with each one's progress to completion."
+        actions={
+          <Button variant="primary" onClick={onOpenChat}>
+            Go to chat
+          </Button>
+        }
+      />
     </div>
   );
 }
@@ -165,7 +145,7 @@ export function AgentTreePanel({
 
   const zoomBy = (delta: number) => setZoomSignal((prev) => ({ delta, n: (prev?.n ?? 0) + 1 }));
 
-  if (!request) return <EmptyState onOpenChat={onOpenChat} />;
+  if (!request) return <NoActivity onOpenChat={onOpenChat} />;
 
   const seconds = requestSeconds(request, now);
 

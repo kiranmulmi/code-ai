@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Chip, SectionLabel } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { ChevronDownIcon, ChevronRightIcon } from '../../lib/icons';
 import { toolIcon } from '../chat/toolIcon';
@@ -183,16 +184,28 @@ function WaveSection({
   ].filter((part): part is string => part !== null);
   return (
     <div>
-      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-        <span className="font-semibold text-ink">Wave {index + 1}</span>
-        <span className="tabular-nums text-ink-3">{parts.join(' · ')}</span>
-        {done > 0 && (
-          <span className="text-[12px] font-semibold tabular-nums text-success">✓{done}</span>
-        )}
-        {failed > 0 && (
-          <span className="text-[12px] font-semibold tabular-nums text-danger">✕{failed}</span>
-        )}
-      </div>
+      <SectionLabel
+        as="h3"
+        count={agents.length}
+        className="!mb-0"
+        aside={
+          <span className="flex flex-wrap items-center gap-1.5">
+            {done > 0 && (
+              <Chip variant="tinted" size="sm" srLabel=" done">
+                ✓ {done}
+              </Chip>
+            )}
+            {failed > 0 && (
+              <Chip variant="danger" size="sm" srLabel=" failed">
+                ✕ {failed}
+              </Chip>
+            )}
+          </span>
+        }
+      >
+        Wave {index + 1}
+      </SectionLabel>
+      <p className="mt-0.5 text-[12px] tabular-nums text-ink-3">{parts.join(' · ')}</p>
       <div className="mt-2 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
         {agents.map((agent) => (
           <TimelineAgentCard

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ElapsedTime } from '../../components/ElapsedTime';
 import { plural } from '../../lib/format';
 import { CheckIcon, ChevronDownIcon, WarnIcon } from '../../lib/icons';
+import { IconChip } from '../../components/ui';
 import type { ActivityStats } from './activityGroups';
 import { thoughtDuration } from './ThoughtLine';
 import { Timeline } from './Timeline';
@@ -35,18 +36,20 @@ function summaryText(stats: ActivityStats): string {
 /** The live orb: a ring sweeping round a soft accent core. */
 function LiveOrb() {
   return (
-    <span className="relative grid h-7 w-7 shrink-0 place-items-center">
+    <span className="relative grid h-5 w-5 shrink-0 place-items-center">
       <span className="absolute inset-0 animate-spin-fast rounded-full bg-[conic-gradient(from_0deg,transparent_0%,var(--accent)_70%,transparent_100%)] [mask:radial-gradient(farthest-side,transparent_calc(100%-2px),black_calc(100%-2px))] motion-reduce:animate-none" />
-      <span className="thinking-glow h-2.5 w-2.5 rounded-full bg-accent" />
+      <span className="thinking-glow h-2 w-2 rounded-full bg-accent" />
     </span>
   );
 }
 
 /**
- * The agent's work on the way to an answer, as a slim bar rather than a card: one line saying
- * what it's doing now (live) or what it did (finished), with the tools it used, that opens into
- * the timeline of its steps, notes and tool calls. Opens while it runs and stays open once
- * it's done, until the user folds it. Cards of earlier replies start folded.
+ * The agent's work on the way to an answer, inline in the message flow (no card): a light toggle
+ * line saying what it's doing now (live) or what it did (finished), with the tools it used as
+ * small tinted chips, that opens into the timeline of its steps, notes and tool calls, flush with
+ * the message text, its body hanging off a thin left rail (accent while live). Opens while it
+ * runs and stays open once it's done, until the user folds it. Those of earlier replies start
+ * folded.
  */
 export function ActivityCard({
   stats,
@@ -81,73 +84,67 @@ export function ActivityCard({
       : '';
 
   return (
-    <section className={`relative ${isLive ? 'work-live' : ''}`}>
+    <section aria-label={isLive ? 'The agent at work' : 'What the agent did'} className="min-w-0">
+      {/* The header line: bleeds 8px either side so its icon sits on the text column's edge and the
+          hover background has some room. */}
       <button
         type="button"
         onClick={() => hasEntries && setUserOpen(!isOpen)}
         aria-expanded={hasEntries ? isOpen : undefined}
         disabled={!hasEntries}
-        className={`group relative flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-full pl-1 pr-3 text-left transition-colors enabled:cursor-pointer ${
-          isOpen ? 'bg-subtle' : 'enabled:hover:bg-subtle'
-        }`}
+        className="group -mx-2 flex min-h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
       >
         {isLive ? (
           <LiveOrb />
         ) : (
           <span
-            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${
-              hasFailures ? 'bg-warn-bg text-warn' : 'bg-success-bg text-success'
-            }`}
+            className={`grid h-5 w-5 shrink-0 place-items-center ${hasFailures ? 'text-warn' : 'text-ink-3'}`}
           >
-            {hasFailures ? <WarnIcon size={12} /> : <CheckIcon size={12} />}
+            {hasFailures ? <WarnIcon size={13} /> : <CheckIcon size={13} />}
           </span>
         )}
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
           {isLive ? (
             <span
               role="status"
-              className="flex min-w-0 items-baseline gap-2 text-[12.5px] font-semibold"
+              className="flex min-w-0 items-baseline gap-2 text-[13px] font-medium"
             >
               <span className="activity-shimmer truncate">{status ?? 'Working…'}</span>
               {startedAt !== null && (
                 <ElapsedTime
                   startedAt={startedAt}
-                  className="shrink-0 text-[11px] font-medium text-ink-3"
+                  className="shrink-0 text-[11px] font-medium tabular-nums text-ink-3"
                 />
               )}
             </span>
           ) : (
-            <span className="truncate text-[12.5px] font-medium text-ink-2 group-hover:text-ink">
+            <span className="truncate text-[13px] font-medium text-ink-3 group-hover:text-ink-2">
               {summaryText(stats)}
             </span>
           )}
           {hint && (
             <span
-              className={`shrink-0 text-[11px] ${hasFailures && !isLive ? 'font-medium text-warn' : 'text-ink-4'}`}
+              className={`shrink-0 text-[11px] ${hasFailures && !isLive ? 'font-semibold text-warn' : 'text-ink-4'}`}
             >
               {hint}
             </span>
           )}
         </span>
         {icons.length > 0 && (
-          <span aria-hidden className="hidden shrink-0 items-center gap-0.5 sm:flex">
+          <span className="hidden shrink-0 items-center gap-1 sm:flex">
             {icons.map(({ name, args }) => {
               const Icon = toolIcon(name);
-              const color = FAMILY_COLOR[toolMeta(name, args).family];
+              const meta = toolMeta(name, args);
               return (
-                <span
-                  key={name}
-                  className="grid h-5 w-5 place-items-center rounded-md"
-                  style={{ color }}
-                >
-                  <Icon size={11} />
-                </span>
+                <IconChip key={name} title={meta.label}>
+                  <Icon size={11} style={{ color: FAMILY_COLOR[meta.family] }} />
+                </IconChip>
               );
             })}
           </span>
         )}
         {hasEntries && (
-          <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-ink-4 group-hover:text-ink-3">
+          <span className="flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-ink-4 group-hover:text-ink-2">
             <span className="hidden sm:inline">{isOpen ? 'Hide' : 'Details'}</span>
             <ChevronDownIcon
               size={11}
@@ -155,7 +152,6 @@ export function ActivityCard({
             />
           </span>
         )}
-        {isLive && <span aria-hidden className="activity-progress" />}
       </button>
       {/* Grid rows animate the fold without measuring heights. */}
       <div
@@ -164,7 +160,10 @@ export function ActivityCard({
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="pb-1 pl-1 pt-3">
+          {/* The body hangs off a thin left rail under the header's icon: accent while live. */}
+          <div
+            className={`ml-2.5 mt-1 border-l pb-1 pl-[17px] pt-1.5 transition-colors ${isLive ? 'border-accent' : 'border-line-2'}`}
+          >
             <Timeline>{children}</Timeline>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { IconButton } from '../../../components/IconButton';
+import { StatusPill, type StatusTone } from '../../../components/ui';
 import {
   ArrowLeftIcon,
   ComposeIcon,
@@ -8,6 +9,13 @@ import {
   TrashIcon,
 } from '../../../lib/icons';
 import type { SaveStatus } from './useNoteAutosave';
+
+const STATUS_TONE: Record<SaveStatus, StatusTone> = {
+  idle: 'neutral',
+  saving: 'neutral',
+  saved: 'success',
+  error: 'danger',
+};
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   idle: '',
@@ -49,7 +57,7 @@ export function NoteToolbar({
   const showsEditor = mode !== 'list';
   const showsSearch = mode !== 'editor';
   return (
-    <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-line-2 bg-surface px-2">
+    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line-2 bg-subtle px-2">
       {mode === 'wide' && (
         <IconButton
           onClick={onToggleList}
@@ -80,17 +88,17 @@ export function NoteToolbar({
         <ComposeIcon size={15} />
       </IconButton>
 
-      <span
-        aria-live="polite"
-        className={`min-w-0 flex-1 truncate px-2 text-[11.5px] ${
-          status === 'error' ? 'text-danger' : 'text-ink-3'
-        }`}
-      >
-        {showsEditor ? STATUS_TEXT[status] : ''}
+      <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+      <span aria-live="polite" className="flex min-w-0 flex-1 items-center truncate px-1">
+        {showsEditor && STATUS_TEXT[status] && (
+          <StatusPill tone={STATUS_TONE[status]} size="sm" pulse={status === 'saving'}>
+            {STATUS_TEXT[status]}
+          </StatusPill>
+        )}
       </span>
 
       {showsSearch && (
-        <label className="flex h-7 w-full max-w-[220px] items-center gap-1.5 rounded-lg border border-transparent bg-surface-2 px-2 transition-colors focus-within:border-accent focus-within:bg-surface">
+        <label className="flex h-7 w-full max-w-[220px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-bg)]">
           <SearchIcon size={12} className="shrink-0 text-ink-3" />
           <input
             type="text"

@@ -3,19 +3,13 @@ import type { Memory } from '@app/shared';
 import { Button } from '../../../components/Button';
 import { ConfirmDeleteDialog } from '../../../components/ConfirmDeleteDialog';
 import { errorMessage } from '../../../lib/api';
-import { plural, shorten } from '../../../lib/format';
+import { isoDay, plural, shorten } from '../../../lib/format';
 import { useToast } from '../../../lib/toast';
 import type { AsyncResource } from '../../../lib/useAsync';
 import { PanelMessage } from '../PanelMessage';
 import { BrainIcon, TrashIcon } from '../../../lib/icons';
-import {
-  EmptyHero,
-  GroupHeading,
-  SearchBox,
-  SectionHeader,
-  SectionPage,
-  matches,
-} from '../../customize/SectionLayout';
+import { EmptyState, HeroCard, PageHeader, SectionLabel, StatusPill } from '../../../components/ui';
+import { SearchBox, SectionNote, SectionPage, matches } from '../../customize/SectionLayout';
 import { clearMemories, deleteMemory } from './api';
 import { MemoryItem } from './MemoryItem';
 
@@ -65,10 +59,14 @@ export function MemoryPanel({
 
   const shown = list.filter((memory) => matches(query, memory.fact));
 
+  const newest = list[0];
+  const latest = newest ? (newest.updatedAt ?? newest.createdAt) : null;
+
   return (
     <SectionPage>
-      <SectionHeader
-        icon={<BrainIcon size={18} />}
+      <PageHeader
+        eyebrowIcon={<BrainIcon size={12} />}
+        eyebrow="What it knows"
         title="Memory"
         description="Facts and preferences the agent saved in this workspace. It reads them at the start of every chat and follows them. Ask it in a chat to change or forget one, or delete it here."
         actions={
@@ -87,34 +85,69 @@ export function MemoryPanel({
           onRetry={memories.reload}
         />
       ) : list.length === 0 ? (
-        <EmptyHero icon={<BrainIcon size={20} />} title="Nothing remembered yet">
-          Tell the agent something to remember in a chat, like &quot;remember that I prefer short
-          answers&quot;, and it shows up here.
-        </EmptyHero>
+        <EmptyState
+          icon={<BrainIcon size={20} />}
+          title="Nothing remembered yet"
+          text={
+            <>
+              Tell the agent something to remember in a chat, like &quot;remember that I prefer
+              short answers&quot;, and it shows up here.
+            </>
+          }
+        />
       ) : (
-        <>
-          {list.length > 5 && (
-            <SearchBox
-              value={query}
-              onChange={setQuery}
-              placeholder="Search memories"
-              count={shown.length}
-            />
-          )}
-          <GroupHeading count={list.length} hint="Newest first">
-            Saved
-          </GroupHeading>
-          <ul className="panel divide-y divide-line-2 overflow-hidden">
-            {shown.map((memory) => (
-              <MemoryItem
-                key={memory.id}
-                memory={memory}
-                onDelete={() => setPending({ kind: 'one', memory })}
+        <div className="flex flex-col gap-5">
+          <HeroCard
+            icon={<BrainIcon size={22} />}
+            eyebrow="This workspace"
+            title={`${plural(list.length, 'fact', 'facts')} the agent remembers`}
+            description="Read at the start of every chat, before your first message."
+            status={
+              <StatusPill tone="success" pulse>
+                In use
+              </StatusPill>
+            }
+            footer={latest && <span className="text-ink-3">Last saved {isoDay(latest)}</span>}
+          />
+
+          <section aria-labelledby="memory-list">
+            <SectionLabel
+              id="memory-list"
+              count={list.length}
+              aside={<span className="text-[12px] text-ink-3">Newest first</span>}
+            >
+              Saved
+            </SectionLabel>
+            {list.length > 5 && (
+              <SearchBox
+                value={query}
+                onChange={setQuery}
+                placeholder="Search memories"
+                count={shown.length}
               />
-            ))}
-          </ul>
-        </>
+            )}
+            {shown.length === 0 ? (
+              <EmptyState compact align="center" text="No memories match that search." />
+            ) : (
+              <ul aria-label="Memories" className="flex flex-col gap-2">
+                {shown.map((memory, index) => (
+                  <MemoryItem
+                    key={memory.id}
+                    memory={memory}
+                    index={index}
+                    onDelete={() => setPending({ kind: 'one', memory })}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
+
+      <SectionNote>
+        Memories belong to this workspace; other workspaces don&apos;t see them. Instructions are
+        for rules you write yourself.
+      </SectionNote>
 
       <ConfirmDeleteDialog
         open={pending !== null}

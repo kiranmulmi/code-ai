@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { LIMITS, type ChatSummary } from '@app/shared';
 import { timeAgo } from '../../lib/format';
 import { EditIcon, TrashIcon } from '../../lib/icons';
+import { rowStateClass } from './sidebarNav';
 
 const ACTION =
-  'grid h-5 w-5 place-items-center rounded text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink';
+  'grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-ink';
 
 /** One saved chat: click to open, double-click or ✎ to rename, trash to delete. */
 export function ChatListItem({
@@ -34,7 +35,7 @@ export function ChatListItem({
 
   if (draft !== null) {
     return (
-      <li className="px-2">
+      <li>
         <input
           autoFocus
           value={draft}
@@ -47,7 +48,7 @@ export function ChatListItem({
             if (event.key === 'Enter') finishRename(true);
             if (event.key === 'Escape') finishRename(false);
           }}
-          className="h-[26px] w-full rounded border border-accent bg-surface px-2.5 text-[12px] outline-none ring-2 ring-accent-bg"
+          className="h-8 w-full rounded-lg border border-accent bg-surface px-2.5 text-[12.5px] text-ink outline-none ring-2 ring-accent-bg"
         />
       </li>
     );
@@ -61,28 +62,25 @@ export function ChatListItem({
         ) : (
           <span
             aria-hidden
-            className={`h-1.5 w-1.5 rounded-full transition-colors ${isActive ? 'bg-accent' : 'bg-ink-4 group-hover:bg-ink-3'}`}
+            className={`h-1.5 w-1.5 rounded-full transition-colors ${isActive ? 'bg-accent' : 'bg-line-strong group-hover:bg-ink-3'}`}
           />
         )}
       </span>
       <span className={`min-w-0 flex-1 truncate ${isActive ? 'font-semibold' : 'font-medium'}`}>
         {chat.title}
       </span>
-      <span className="shrink-0 text-[10px] tabular-nums text-ink-4 group-focus-within:hidden group-hover:hidden [@media(hover:none)]:hidden">
+      <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-3 group-focus-within:hidden group-hover:hidden [@media(hover:none)]:hidden">
         {timeAgo(chat.updatedAt ?? chat.createdAt)}
       </span>
     </>
   );
   const rowClass =
-    'flex h-[26px] min-w-0 flex-1 items-center gap-2 pl-4 pr-2 text-left text-[12px] outline-none';
+    'flex h-8 min-w-0 flex-1 items-center gap-2 pl-2 pr-2 text-left text-[12.5px] outline-none';
 
   return (
     <li
-      className={`group relative mx-3 flex animate-slide-in-left items-center rounded-r-xl transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-focus ${
-        isActive
-          ? 'bg-accent-soft text-ink before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent'
-          : 'text-ink-2 hover:bg-subtle hover:text-ink'
-      }`}
+      // The same selected state as every shell row: an accent left edge on a soft fill.
+      className={`group animate-slide-in-left has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-focus ${rowStateClass(isActive)}`}
     >
       <Link
         to={`/workspaces/${workspaceId}/chats/${chat.id}`}

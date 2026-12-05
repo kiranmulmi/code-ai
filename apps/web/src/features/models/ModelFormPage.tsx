@@ -10,8 +10,8 @@ import {
 } from '@app/shared';
 import { Button } from '../../components/Button';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
-import { InfoTip } from '../../components/InfoTip';
-import { ERROR_SM as ERROR, INPUT_ERROR, INPUT_OK } from '../../components/form';
+import { INPUT_ERROR, INPUT_OK } from '../../components/form';
+import { Fieldset, ToggleRow } from '../../components/ui';
 import { PageLoader } from '../../components/PageLoader';
 import { Spinner } from '../../components/Spinner';
 import { Switch } from '../../components/Switch';
@@ -44,14 +44,18 @@ const isField = (value: unknown): value is Field =>
   typeof value === 'string' && FIELDS.includes(value);
 
 const PRESET =
-  'h-6 rounded-md border px-2 text-[11.5px] font-medium transition-colors disabled:opacity-50';
+  'h-7 rounded-lg border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50';
+const PRESET_ON = 'border-accent bg-accent-soft text-accent-2';
+const PRESET_OFF = 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink';
 
-// A denser take on the shared form styles: this form opens in the settings popup.
-const LABEL = 'block text-[12.5px] font-semibold text-ink';
+// The FormField look (components/ui/FormField.tsx): label and hint left, the control right.
+const LABEL = 'block text-[13px] font-semibold text-ink';
+const HINT = 'mt-0.5 text-[12px] leading-snug text-ink-3';
+const ERROR = 'mt-1.5 text-[12px] text-danger';
 const OPTIONAL = 'font-normal text-ink-3';
 const FIELD_BOX =
   'h-8 rounded-lg border bg-surface px-2.5 text-[12.5px] text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-accent focus:ring-1 focus:ring-accent focus-visible:outline-none';
-const FIELD = `${FIELD_BOX} mt-1 w-full`;
+const FIELD = `${FIELD_BOX} w-full`;
 
 /**
  * Add or edit one model: `/settings/models/new` and `/settings/models/:modelId/edit`.
@@ -207,53 +211,48 @@ export function ModelFormPage() {
         id="model-form"
         noValidate
         onSubmit={(event) => void submit(event)}
-        className="panel grid gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-6"
+        className="flex flex-col gap-4"
       >
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:col-span-6">
-          <span className="flex items-center gap-1">
-            <span id="model-category" className={LABEL}>
-              Category
-            </span>
-            <InfoTip text={CATEGORY_INFO[category].detail} />
-          </span>
-          <div role="radiogroup" aria-labelledby="model-category" className="flex flex-wrap gap-1">
-            {MODEL_CATEGORIES.map((option) => {
-              const isOn = category === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={isOn}
-                  onClick={() => setCategory(option)}
-                  className={`${PRESET} ${
-                    isOn
-                      ? 'border-accent bg-accent-soft text-accent-2'
-                      : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
-                  }`}
-                >
-                  {CATEGORY_INFO[option].label}
-                </button>
-              );
-            })}
-          </div>
-          {wasDefault && category !== 'chat' && (
-            <p className="w-full text-[11.5px] leading-snug text-ink-3">
-              This is the default chat model. Saving it as another category makes the oldest chat
-              model the default.
-            </p>
-          )}
-        </div>
+        <Fieldset legend="Category" description={CATEGORY_INFO[category].detail}>
+          <Row label="What it's for" labelId="model-category">
+            <div
+              role="radiogroup"
+              aria-labelledby="model-category"
+              className="flex flex-wrap gap-1.5"
+            >
+              {MODEL_CATEGORIES.map((option) => {
+                const isOn = category === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={isOn}
+                    onClick={() => setCategory(option)}
+                    className={`${PRESET} ${isOn ? PRESET_ON : PRESET_OFF}`}
+                  >
+                    {CATEGORY_INFO[option].label}
+                  </button>
+                );
+              })}
+            </div>
+            {wasDefault && category !== 'chat' && (
+              <p className="mt-1.5 text-[12px] leading-snug text-ink-3">
+                This is the default chat model. Saving it as another category makes the oldest chat
+                model the default.
+              </p>
+            )}
+          </Row>
+        </Fieldset>
 
-        <div className="min-w-0 sm:col-span-6">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <span className="flex items-center gap-1">
-              <label htmlFor="model-url" className={LABEL}>
-                Server
-              </label>
-              <InfoTip text="OpenAI-compatible base URL, usually ending in /v1. Empty uses api.openai.com." />
-            </span>
-            <div className="flex flex-wrap gap-1">
+        <Fieldset legend="Connection" description="Any server that speaks the OpenAI API.">
+          <Row
+            label="Server"
+            htmlFor="model-url"
+            hint="OpenAI-compatible base URL, usually ending in /v1. Empty uses api.openai.com."
+            error={errors.baseUrl}
+          >
+            <div className="mb-1.5 flex flex-wrap gap-1.5">
               {SERVER_PRESETS.map((preset) => {
                 const isOn = baseUrl.trim().replace(/\/+$/, '') === preset.baseUrl;
                 return (
@@ -265,265 +264,224 @@ export function ModelFormPage() {
                       setBaseUrl(preset.baseUrl);
                       clearError('baseUrl');
                     }}
-                    className={`${PRESET} ${
-                      isOn
-                        ? 'border-accent bg-accent-soft text-accent-2'
-                        : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
-                    }`}
+                    className={`${PRESET} ${isOn ? PRESET_ON : PRESET_OFF}`}
                   >
                     {preset.label}
                   </button>
                 );
               })}
             </div>
-          </div>
-          <input
-            id="model-url"
-            value={baseUrl}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={LIMITS.modelUrl}
-            placeholder="https://api.openai.com/v1"
-            aria-invalid={errors.baseUrl ? true : undefined}
-            onChange={(event) => {
-              setBaseUrl(event.target.value);
-              clearError('baseUrl');
-            }}
-            className={`${FIELD} ${errors.baseUrl ? INPUT_ERROR : INPUT_OK} font-mono`}
-          />
-          {errors.baseUrl && (
-            <p role="alert" className={ERROR}>
-              {errors.baseUrl}
-            </p>
-          )}
-        </div>
-
-        <div className="min-w-0 sm:col-span-3">
-          <span className="flex items-center gap-1">
-            <label htmlFor="model-id" className={LABEL}>
-              Model name
-            </label>
-            <InfoTip text="Exactly as the server lists it." />
-          </span>
-          <input
-            id="model-id"
-            value={model}
-            autoFocus={!isEdit}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={LIMITS.modelId}
-            placeholder={
-              category === 'voice'
-                ? 'whisper-1, gpt-4o-mini-tts, …'
-                : category === 'image'
-                  ? 'gpt-4.1-mini, llava, …'
-                  : 'gpt-4.1, llama3.1:8b, …'
+            <input
+              id="model-url"
+              value={baseUrl}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={LIMITS.modelUrl}
+              placeholder="https://api.openai.com/v1"
+              aria-invalid={errors.baseUrl ? true : undefined}
+              onChange={(event) => {
+                setBaseUrl(event.target.value);
+                clearError('baseUrl');
+              }}
+              className={`${FIELD} ${errors.baseUrl ? INPUT_ERROR : INPUT_OK} font-mono`}
+            />
+          </Row>
+          <Row
+            label="Model name"
+            htmlFor="model-id"
+            hint="Exactly as the server lists it."
+            error={errors.model}
+          >
+            <input
+              id="model-id"
+              value={model}
+              autoFocus={!isEdit}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={LIMITS.modelId}
+              placeholder={
+                category === 'voice'
+                  ? 'whisper-1, gpt-4o-mini-tts, …'
+                  : category === 'image'
+                    ? 'gpt-4.1-mini, llava, …'
+                    : 'gpt-4.1, llama3.1:8b, …'
+              }
+              aria-invalid={errors.model ? true : undefined}
+              onChange={(event) => {
+                setModel(event.target.value);
+                clearError('model');
+              }}
+              className={`${FIELD} ${errors.model ? INPUT_ERROR : INPUT_OK} font-mono`}
+            />
+          </Row>
+          <Row
+            label={
+              <>
+                Display name <span className={OPTIONAL}>· optional</span>
+              </>
             }
-            aria-invalid={errors.model ? true : undefined}
-            onChange={(event) => {
-              setModel(event.target.value);
-              clearError('model');
-            }}
-            className={`${FIELD} ${errors.model ? INPUT_ERROR : INPUT_OK} font-mono`}
-          />
-          {errors.model && (
-            <p role="alert" className={ERROR}>
-              {errors.model}
-            </p>
-          )}
-        </div>
-        <div className="min-w-0 sm:col-span-3">
-          <span className="flex items-center gap-1">
-            <label htmlFor="model-name" className={LABEL}>
-              Display name <span className={OPTIONAL}>· optional</span>
-            </label>
-            <InfoTip text="Shown in the model picker." />
-          </span>
-          <input
-            id="model-name"
-            value={name}
-            autoComplete="off"
-            maxLength={LIMITS.modelName}
-            placeholder={model.trim() || 'GPT-4.1'}
-            aria-invalid={errors.name ? true : undefined}
-            onChange={(event) => {
-              setName(event.target.value);
-              clearError('name');
-            }}
-            className={`${FIELD} ${errors.name ? INPUT_ERROR : INPUT_OK}`}
-          />
-          {errors.name && (
-            <p role="alert" className={ERROR}>
-              {errors.name}
-            </p>
-          )}
-        </div>
-
-        <div className="min-w-0 sm:col-span-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-1">
-              <label htmlFor="model-key" className={`${LABEL} truncate`}>
+            htmlFor="model-name"
+            hint="Shown in the model picker."
+            error={errors.name}
+          >
+            <input
+              id="model-name"
+              value={name}
+              autoComplete="off"
+              maxLength={LIMITS.modelName}
+              placeholder={model.trim() || 'GPT-4.1'}
+              aria-invalid={errors.name ? true : undefined}
+              onChange={(event) => {
+                setName(event.target.value);
+                clearError('name');
+              }}
+              className={`${FIELD} ${errors.name ? INPUT_ERROR : INPUT_OK}`}
+            />
+          </Row>
+          <Row
+            label={
+              <>
                 API key <span className={OPTIONAL}>· optional</span>
-              </label>
-              <InfoTip
-                text={
-                  isKeyRemoved
-                    ? 'The saved key is removed when you save.'
-                    : 'Not needed for Ollama or LM Studio. Kept in ~/.code-ai/models.json, readable only by you, sent only to this server, and never shown again.'
-                }
-              />
-            </span>
+              </>
+            }
+            htmlFor="model-key"
+            hint={
+              isKeyRemoved
+                ? 'The saved key is removed when you save.'
+                : 'Not needed for Ollama or LM Studio. Kept in ~/.code-ai/models.json, readable only by you, sent only to this server, and never shown again.'
+            }
+            error={errors.apiKey}
+          >
+            <input
+              id="model-key"
+              type="password"
+              value={apiKey}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={LIMITS.apiKey}
+              placeholder={keyPlaceholder}
+              aria-invalid={errors.apiKey ? true : undefined}
+              onChange={(event) => {
+                setApiKey(event.target.value);
+                clearError('apiKey');
+              }}
+              className={`${FIELD} ${errors.apiKey ? INPUT_ERROR : INPUT_OK} font-mono`}
+            />
             {hasSavedKey && !apiKey && (
               <button
                 type="button"
                 onClick={() => setIsKeyRemoved(!isKeyRemoved)}
-                className={`shrink-0 text-[11px] font-medium ${
+                className={`mt-1.5 text-[12px] font-medium ${
                   isKeyRemoved ? 'text-ink-2 hover:text-ink' : 'text-danger hover:underline'
                 }`}
               >
                 {isKeyRemoved ? 'Keep saved key' : 'Remove saved key'}
               </button>
             )}
-          </div>
-          <input
-            id="model-key"
-            type="password"
-            value={apiKey}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={LIMITS.apiKey}
-            placeholder={keyPlaceholder}
-            aria-invalid={errors.apiKey ? true : undefined}
-            onChange={(event) => {
-              setApiKey(event.target.value);
-              clearError('apiKey');
-            }}
-            className={`${FIELD} ${errors.apiKey ? INPUT_ERROR : INPUT_OK} font-mono`}
-          />
-          {errors.apiKey && (
-            <p role="alert" className={ERROR}>
-              {errors.apiKey}
-            </p>
-          )}
-        </div>
-        {category !== 'voice' && (
-          <div className="min-w-0 sm:col-span-3">
-            <span className="flex items-center gap-1">
-              <label htmlFor="model-max-tokens" className={LABEL}>
-                Max output tokens <span className={OPTIONAL}>· optional</span>
-              </label>
-              <InfoTip text="Empty uses the server's default." />
-            </span>
-            <input
-              id="model-max-tokens"
-              inputMode="numeric"
-              value={maxTokens}
-              autoComplete="off"
-              placeholder="Server default"
-              aria-invalid={errors.maxTokens ? true : undefined}
-              onChange={(event) => {
-                setMaxTokens(event.target.value.replace(/[^\d]/g, ''));
-                clearError('maxTokens');
-              }}
-              className={`${FIELD} ${errors.maxTokens ? INPUT_ERROR : INPUT_OK} tabular-nums`}
-            />
-            {errors.maxTokens && (
-              <p role="alert" className={ERROR}>
-                {errors.maxTokens}
-              </p>
-            )}
-          </div>
-        )}
+          </Row>
+        </Fieldset>
 
         {category !== 'voice' && (
-          <div className="min-w-0 sm:col-span-6">
-            <span className="flex items-center gap-1">
-              <label htmlFor="model-context-window" className={LABEL}>
-                Context window <span className={OPTIONAL}>· tokens, optional</span>
-              </label>
-              <InfoTip
-                text={`Input and output together; long chats are summarized near it. Empty assumes ${windowLabel(DEFAULT_CONTEXT_WINDOW)}.`}
-              />
-            </span>
-            <div className="mt-1 flex flex-wrap items-center gap-1">
+          <Fieldset legend="Limits" description="Both are optional: empty uses the defaults.">
+            <Row
+              label="Max output tokens"
+              htmlFor="model-max-tokens"
+              hint="Empty uses the server's default."
+              error={errors.maxTokens}
+            >
               <input
-                id="model-context-window"
+                id="model-max-tokens"
                 inputMode="numeric"
-                value={contextWindow}
+                value={maxTokens}
                 autoComplete="off"
-                placeholder={`${DEFAULT_CONTEXT_WINDOW.toLocaleString('en')} (default)`}
-                aria-invalid={errors.contextWindow ? true : undefined}
+                placeholder="Server default"
+                aria-invalid={errors.maxTokens ? true : undefined}
                 onChange={(event) => {
-                  setContextWindow(event.target.value.replace(/[^\d]/g, ''));
-                  clearError('contextWindow');
+                  setMaxTokens(event.target.value.replace(/[^\d]/g, ''));
+                  clearError('maxTokens');
                 }}
-                className={`${FIELD_BOX} ${errors.contextWindow ? INPUT_ERROR : INPUT_OK} min-w-0 flex-1 basis-[16ch] tabular-nums`}
+                className={`${FIELD} ${errors.maxTokens ? INPUT_ERROR : INPUT_OK} max-w-[24ch] tabular-nums`}
               />
-              {WINDOW_PRESETS.map((preset) => {
-                const isOn = contextWindow === String(preset);
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setContextWindow(String(preset));
-                      clearError('contextWindow');
-                    }}
-                    aria-pressed={isOn}
-                    className={`${PRESET} tabular-nums ${
-                      isOn
-                        ? 'border-accent bg-accent-soft text-accent-2'
-                        : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
-                    }`}
-                  >
-                    {windowLabel(preset)}
-                  </button>
-                );
-              })}
-            </div>
-            {errors.contextWindow && (
-              <p role="alert" className={ERROR}>
-                {errors.contextWindow}
-              </p>
-            )}
-          </div>
+            </Row>
+            <Row
+              label="Context window"
+              htmlFor="model-context-window"
+              hint={`Tokens, input and output together; long chats are summarized near it. Empty assumes ${windowLabel(DEFAULT_CONTEXT_WINDOW)}.`}
+              error={errors.contextWindow}
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  id="model-context-window"
+                  inputMode="numeric"
+                  value={contextWindow}
+                  autoComplete="off"
+                  placeholder={`${DEFAULT_CONTEXT_WINDOW.toLocaleString('en')} (default)`}
+                  aria-invalid={errors.contextWindow ? true : undefined}
+                  onChange={(event) => {
+                    setContextWindow(event.target.value.replace(/[^\d]/g, ''));
+                    clearError('contextWindow');
+                  }}
+                  className={`${FIELD} ${errors.contextWindow ? INPUT_ERROR : INPUT_OK} min-w-0 flex-1 basis-[16ch] tabular-nums`}
+                />
+                {WINDOW_PRESETS.map((preset) => {
+                  const isOn = contextWindow === String(preset);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setContextWindow(String(preset));
+                        clearError('contextWindow');
+                      }}
+                      aria-pressed={isOn}
+                      className={`${PRESET} tabular-nums ${isOn ? PRESET_ON : PRESET_OFF}`}
+                    >
+                      {windowLabel(preset)}
+                    </button>
+                  );
+                })}
+              </div>
+            </Row>
+          </Fieldset>
         )}
 
         {category === 'chat' && (
-          <div className="grid gap-x-3 gap-y-1 border-t border-line-2 pt-2 sm:col-span-6 sm:grid-cols-3">
+          <Fieldset legend="Capabilities">
             <ToggleRow
               label="Reasoning effort"
               hint="Offers Low, Medium or High per message (o-series, GPT-5, DeepSeek R1, …)."
-            >
-              <Switch
-                isOn={supportsReasoning}
-                onChange={setSupportsReasoning}
-                label="Supports reasoning effort"
-              />
-            </ToggleRow>
+              control={
+                <Switch
+                  isOn={supportsReasoning}
+                  onChange={setSupportsReasoning}
+                  label="Supports reasoning effort"
+                />
+              }
+            />
             <ToggleRow
               label="Reads images"
               hint="Turn off for text-only models: images then go to the image model set in Settings → Agent, which describes them in text."
-            >
-              <Switch isOn={supportsImages} onChange={setSupportsImages} label="Reads images" />
-            </ToggleRow>
+              control={
+                <Switch isOn={supportsImages} onChange={setSupportsImages} label="Reads images" />
+              }
+            />
             <ToggleRow
               label="Default model"
-              align="end"
               hint={
                 wasDefault
                   ? 'This is the default. Make another model the default to change it.'
                   : 'Used when no model is picked, and by the terminal chat.'
               }
-            >
-              <Switch
-                isOn={isDefault}
-                onChange={setIsDefault}
-                disabled={wasDefault}
-                label="Default model"
-              />
-            </ToggleRow>
-          </div>
+              control={
+                <Switch
+                  isOn={isDefault}
+                  onChange={setIsDefault}
+                  disabled={wasDefault}
+                  label="Default model"
+                />
+              }
+            />
+          </Fieldset>
         )}
       </form>
 
@@ -565,26 +523,47 @@ export function ModelFormPage() {
   );
 }
 
-/** A label with its info tip, and an on/off switch beside it on the same line. */
-function ToggleRow({
+/**
+ * One labelled row of a Fieldset, in the shared FormField look, but with the control's own
+ * id (kept stable for the form's labels and errors). `labelId` is for a group (a radiogroup).
+ */
+function Row({
   label,
+  htmlFor,
+  labelId,
   hint,
-  align,
+  error,
   children,
 }: {
-  label: string;
-  hint: string;
-  /** where the info tip opens; `end` for the right-most toggle */
-  align?: 'start' | 'end';
+  label: ReactNode;
+  htmlFor?: string;
+  labelId?: string;
+  hint?: string;
+  error?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-7 items-center justify-between gap-2">
-      <span className="flex min-w-0 items-center gap-1">
-        <span className={`${LABEL} truncate`}>{label}</span>
-        <InfoTip text={hint} align={align} />
-      </span>
-      {children}
+    <div className="grid gap-2 px-5 py-3.5 sm:grid-cols-[200px_1fr] sm:gap-6">
+      <div className="min-w-0">
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className={LABEL}>
+            {label}
+          </label>
+        ) : (
+          <span id={labelId} className={LABEL}>
+            {label}
+          </span>
+        )}
+        {hint && <p className={HINT}>{hint}</p>}
+      </div>
+      <div className="min-w-0 self-center">
+        {children}
+        {error && (
+          <p role="alert" className={ERROR}>
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

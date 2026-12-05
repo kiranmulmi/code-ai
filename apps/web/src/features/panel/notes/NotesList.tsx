@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
+import { EmptyState } from '../../../components/ui';
 import { formatListDate, groupByDate, isBlankNote, noteLabel, notePreview } from './noteList';
 
 /** One row of the list: a saved note, or the new draft (`id` null) at the top. */
@@ -66,8 +67,14 @@ export function NoteList({
 
   if (rows.length === 0) {
     return (
-      <div className="grid h-full place-items-center px-4 text-center text-[13px] font-medium text-ink-3">
-        {emptyText}
+      <div className="p-3">
+        <EmptyState
+          align="center"
+          compact
+          title={emptyText}
+          text={emptyText === 'No Results' ? 'Try a different search.' : undefined}
+          className="!px-4 !py-8"
+        />
       </div>
     );
   }
@@ -86,7 +93,7 @@ export function NoteList({
         <div key={group.label} role="group" aria-labelledby={groupId(group.label)}>
           <div
             id={groupId(group.label)}
-            className="sticky top-0 z-[1] bg-surface px-2.5 pb-1 pt-3.5 text-[11.5px] font-bold text-ink-3"
+            className="eyebrow sticky top-0 z-[1] bg-subtle px-2.5 pb-1.5 pt-3.5"
           >
             {group.label}
           </div>
@@ -139,15 +146,17 @@ function NoteListItem({
         event.currentTarget.closest<HTMLElement>('[role="listbox"]')?.focus();
       }}
       onClick={onSelect}
-      className={`cursor-default select-none rounded-lg px-2.5 py-2 transition-colors duration-100 ${
-        isSelected ? 'bg-surface-2 group-focus/list:bg-accent-bg' : 'hover:bg-subtle'
+      className={`cursor-default select-none rounded-lg border-l-[3px] py-2 pl-2 pr-2.5 transition-colors duration-100 ${
+        isSelected
+          ? 'border-l-accent bg-surface shadow-card group-focus/list:bg-accent-bg'
+          : 'border-l-transparent hover:bg-surface-2'
       }`}
     >
       <div className="truncate text-[13px] font-bold leading-snug text-ink">
         {isBlankNote(row) ? 'New Note' : noteLabel(row)}
       </div>
       <div className="mt-0.5 flex min-w-0 items-baseline gap-2 text-[12px] leading-snug">
-        <span className="shrink-0 font-medium text-ink-2">
+        <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
           {formatListDate(row.updatedAt, now)}
         </span>
         <span className="min-w-0 truncate text-ink-3">{preview || 'No additional text'}</span>
