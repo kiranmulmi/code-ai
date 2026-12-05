@@ -111,6 +111,15 @@ export const STUCK = {
   stopAfter: 6,
 };
 
+/**
+ * Spotting a sub-agent that only reads: steps in a row where no tool call changed a file.
+ * Without a nudge it can spend its whole step budget exploring and hand back nothing.
+ */
+export const EXPLORING = {
+  /** after this many such steps it is told to act or report now (once per streak) */
+  nudgeAfter: 12,
+};
+
 export const PLANNING = {
   /** the most steps a plan may have */
   maxPlanSteps: 20,

@@ -16,6 +16,7 @@ import {
   TOKEN_USAGE,
   DEFAULT_CONTEXT_WINDOW,
   STUCK,
+  EXPLORING,
   groupTokens,
   toolResultPreview,
   type AgentEvent,
@@ -827,6 +828,7 @@ export function createAgent(options: AgentOptions): Agent {
     let answerBeforeCheck: string | null = null; // the answer given before the last check, if any
     let reviewsLeft = config.maxReviews;
     let stuckSteps = 0; // steps in a row where every tool call failed or repeated a result
+    let readOnlySteps = 0; // steps in a row where no tool call changed a file (sub-agents only)
 
     /**
      * Adds the messages the user sent since the last step, if any, and returns whether there
@@ -989,6 +991,7 @@ export function createAgent(options: AgentOptions): Agent {
         // Every tool call needs a matching result before the next model call. Read-only calls
         // next to each other run at the same time; the rest one at a time, in order.
         const stepResults: string[] = [];
+        let stepChanged = false; // some call this step changed a file
         for (const batch of batchCalls(calls)) {
           if (isStopped()) {
             // The model asked for them, so they still need results; they just don't run.
@@ -1031,13 +1034,15 @@ export function createAgent(options: AgentOptions): Agent {
               if (MEMORY_TOOLS.has(name) && !ran.startsWith('Error: ')) {
                 memoryShown = await readMemories(); // the model knows its own changes
               }
-              return { id: call.id, result };
+              // A failed or declined call changed nothing, whatever it asked for.
+              return { id: call.id, result, changed: !failed && changesFiles(name, args) };
             }),
           );
           // In the order the model asked, whichever finished first.
-          for (const { id, result } of results) {
+          for (const { id, result, changed } of results) {
             conversation.addToolResult(id, result);
             stepResults.push(result);
+            if (changed) stepChanged = true;
           }
         }
         if (isStopped()) return finish('stopped', STOPPED_TEXT);
@@ -1057,6 +1062,14 @@ export function createAgent(options: AgentOptions): Agent {
         if (stuckSteps === STUCK.nudgeAfter) {
           logger.warn(`Stuck: ${stuckSteps} steps in a row without progress`);
           conversation.addUser(stuckMessage(stuckSteps), { internal: true });
+        }
+        // ---- Only reading? ----
+        // A sub-agent can read until its step limit and hand back nothing, so after a long
+        // streak without a change it is told once to act on what it knows, or report now.
+        readOnlySteps = isSubagent && !stepChanged ? readOnlySteps + 1 : 0;
+        if (readOnlySteps === EXPLORING.nudgeAfter) {
+          logger.warn(`Exploring: ${readOnlySteps} steps in a row without changing anything`);
+          conversation.addUser(exploringMessage(readOnlySteps), { internal: true });
         }
         // Only now: every tool call needs its result before any other message.
         await showRequestedImages();
@@ -1498,6 +1511,44 @@ function isUnproductive(result: string): boolean {
 /** The hidden note sent when the agent keeps failing: change approach instead of retrying. */
 function stuckMessage(steps: number): string {
   return `Note: your last ${steps} steps made no progress (every tool call failed or repeated an earlier result). Stop retrying the same approach. Read the errors, then either try a clearly different way, update or re-plan with create_plan, ask the user with ask_user if only they can unblock it, or give your answer now and say plainly what didn't work.`;
+}
+
+/** The hidden note sent when a sub-agent has only read for a long time: act or report now. */
+function exploringMessage(steps: number): string {
+  return `Note: you have spent your last ${steps} steps only reading and haven't changed anything. Stop exploring. If your task is to make a change, make it now with what you already know. If your task is research, or you are blocked, write your final report now: what you found so far and what is left, so the lead agent can split up the rest.`;
+}
+
+/** Tools that change files in the workspace when they succeed. */
+const FILE_CHANGING_TOOLS = new Set([
+  'write_file',
+  'edit_file',
+  'move_path',
+  'copy_path',
+  'delete_path',
+  'create_folder',
+  'write_spreadsheet',
+  'save_attachment',
+  'copy_skill_file',
+]);
+
+/**
+ * Commands that likely change files: a redirect into a file (not `2>&1` or `/dev/null`), a
+ * heredoc, or a common writing command. Rough on purpose: when the file tools are off,
+ * sub-agents edit through run_command, and a missed change only means one early nudge.
+ */
+const FILE_CHANGING_COMMAND =
+  /(^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null)\S|<<|\btee\b|\bsed\s+(-\S+\s+)*-i|\b(mv|cp|rm|mkdir|touch|patch)\s|\bgit\s+(apply|checkout|restore|mv|rm)\b|\bnpm\s+(i|install|uninstall|rm)\b|\bnpx\s+prettier\b.*--write|--fix\b/;
+
+/** Whether a successful call to this tool changed something in the workspace. */
+function changesFiles(name: string, args: string): boolean {
+  if (FILE_CHANGING_TOOLS.has(name)) return true;
+  if (name !== 'run_command') return false;
+  try {
+    const { command } = JSON.parse(args || '{}') as { command?: unknown };
+    return typeof command === 'string' && FILE_CHANGING_COMMAND.test(command);
+  } catch {
+    return false;
+  }
 }
 
 const DECLINED_ERROR = 'Error: The user did not approve this action.';
