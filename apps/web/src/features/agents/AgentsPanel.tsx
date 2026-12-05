@@ -1,43 +1,47 @@
-import { useCallback, useState } from 'react';
-import type { AgentFileProblem, SpecialistList } from '@app/shared';
-import { Badge } from '../../components/Badge';
+import { useCallback, useRef, useState } from 'react';
+import type { SpecialistInfo, SpecialistList } from '@app/shared';
 import { Button } from '../../components/Button';
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog';
 import { errorMessage } from '../../lib/api';
-import {
-  CrossIcon,
-  EditIcon,
-  PlusIcon,
-  TrashIcon,
-  WarnIcon,
-  WrenchIcon,
-} from '../../lib/icons';
+import { AgentTreeIcon, PlusIcon } from '../../lib/icons';
 import { useToast } from '../../lib/toast';
 import type { AsyncResource } from '../../lib/useAsync';
-import { specialistTitle } from '../chat/tools';
 import { PanelMessage } from '../panel/PanelMessage';
-import {
-  CardAction,
-  CardGrid,
-  EmptyHero,
-  GroupHeading,
-  ItemCard,
-  SearchBox,
-  SectionHeader,
-  SectionNote,
-  SectionPage,
-  matches,
-} from '../customize/SectionLayout';
+import { SearchBox, SectionNote, SectionPage, matches } from '../customize/SectionLayout';
+import { AgentDetail } from './AgentDetail';
 import { AgentDialog, type AgentDialogTarget } from './AgentDialog';
-import { describeAccess, fixTarget } from './agentDraft';
+import { AgentProblems } from './AgentProblems';
+import { AgentRoster } from './AgentRoster';
+import { draftFrom, fixTarget } from './agentDraft';
+import { displayName } from './agentIdentity';
 import { deleteAgent } from './api';
+import { LeadAgentCard } from './LeadAgentCard';
+import { TeamEmptyState } from './TeamEmptyState';
+import { useElementWidth } from './useElementWidth';
+import { useTeamSettings } from './useTeamSettings';
 
 /** What the delete confirmation is for: a specialist, or a broken file. */
 type PendingDelete = { kind: 'specialist'; name: string } | { kind: 'file'; file: string };
 
+/** From this width of the page the roster and the selected profile sit side by side. */
+const SPLIT_WIDTH = 760;
+
+/** A name for a copy that isn't taken yet: "debugger-copy", "debugger-copy-2", … */
+function copyName(name: string, taken: readonly SpecialistInfo[]): string {
+  const names = new Set(taken.map((s) => s.name));
+  const base = `${name}-copy`;
+  if (!names.has(base)) return base;
+  let n = 2;
+  while (names.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
 /**
- * The Agents page (Customize tab): the specialists the agent can hand work to (with sub-agents on in Settings →
- * Agent): the workspace's own, which can be edited. Files in the agents folder that couldn't be used show with why, to fix or delete.
+ * The Agents page (Customize tab), drawn as a team: the main agent on top as the lead, and under
+ * it the workspace's specialists it hands parts of a task to (with sub-agents on in Settings →
+ * Agent). A roster on the left, the picked specialist's profile (when it's called, tools, model,
+ * full role, Edit / Duplicate / Delete) on the right; on a narrow column the profile opens under
+ * its row. Files in the agents folder that couldn't be used show with why, to fix or delete.
  */
 export function AgentsPanel({
   workspaceId,
@@ -47,10 +51,16 @@ export function AgentsPanel({
   agents: AsyncResource<SpecialistList>;
 }) {
   const toast = useToast();
+  const team = useTeamSettings(workspaceId);
+  const page = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(page);
+  const isSplit = width >= SPLIT_WIDTH;
+
   const [dialog, setDialog] = useState<AgentDialogTarget | null>(null);
   const [pending, setPending] = useState<PendingDelete | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const cancelDelete = useCallback(() => setPending(null), []);
   const { reload } = agents;
@@ -61,6 +71,7 @@ export function AgentsPanel({
     try {
       await deleteAgent(workspaceId, pending.kind === 'file' ? pending.file : pending.name);
       toast(pending.kind === 'file' ? 'File deleted' : 'Specialist deleted');
+      if (pending.kind === 'specialist' && pending.name === picked) setPicked(null);
       reload();
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete it."), 'error');
@@ -72,115 +83,139 @@ export function AgentsPanel({
 
   const own = agents.data?.specialists.filter((s) => !s.isBuiltIn) ?? [];
   const problems = agents.data?.problems ?? [];
-  const shownOwn = own.filter((s) => matches(query, s.name, s.description));
+  const shown = own.filter((s) => matches(query, s.name, displayName(s.name), s.description));
+  // The picked specialist while it's still shown; otherwise the first one (side by side only:
+  // on a narrow column nothing is open until a row is tapped).
+  const current =
+    shown.find((s) => s.name === picked) ?? (isSplit && picked === null ? shown[0] : undefined);
+
+  const select = (name: string) => setPicked((now) => (!isSplit && now === name ? '' : name));
+
+  const detail = (specialist: SpecialistInfo) => (
+    <AgentDetail
+      key={specialist.name}
+      specialist={specialist}
+      modelName={team.modelName(specialist.model)}
+      onEdit={() => setDialog({ kind: 'edit', name: specialist.name })}
+      onDuplicate={() =>
+        setDialog({
+          kind: 'new',
+          start: { ...draftFrom(specialist), name: copyName(specialist.name, own) },
+        })
+      }
+      onDelete={() => setPending({ kind: 'specialist', name: specialist.name })}
+    />
+  );
 
   return (
     <SectionPage>
-      <SectionHeader
-        icon={<WrenchIcon size={18} />}
-        title="Agents"
-        description={
-          <>
-            Specialists the agent hands parts of a task to (with sub-agents on in Settings → Agent).
-            Each works with only its own tools and reports back.
-          </>
-        }
-        actions={
+      <div ref={page}>
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="eyebrow flex items-center gap-1.5">
+              <AgentTreeIcon size={12} /> Your agent team
+            </p>
+            <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight text-ink">
+              Agents
+            </h1>
+            <p className="mt-1 max-w-[60ch] text-[13.5px] leading-relaxed text-ink-3">
+              Specialists the main agent delegates to. Give each a clear “called when” line: that is
+              how it picks who gets the work.
+            </p>
+          </div>
           <Button variant="primary" onClick={() => setDialog({ kind: 'new' })}>
             <PlusIcon size={12} /> New specialist
           </Button>
-        }
-      />
+        </header>
 
-      {!agents.data ? (
-        <PanelMessage isLoading={agents.isLoading} error={agents.error} onRetry={reload} />
-      ) : (
-        <div className="flex flex-col gap-8">
-          {problems.length > 0 && (
-            <ProblemList
-              problems={problems}
-              onFix={(problem) =>
-                setDialog({ kind: 'fix', ...fixTarget(problem.file), problem: problem.problem })
-              }
-              onDelete={(problem) => setPending({ kind: 'file', file: problem.file })}
-            />
-          )}
-
-          {own.length > 6 && (
-            <div className="-mb-4">
-              <SearchBox
-                value={query}
-                onChange={setQuery}
-                placeholder="Search specialists"
-                count={shownOwn.length}
-              />
-            </div>
-          )}
-
-          <section aria-labelledby="own-agents">
-            <GroupHeading id="own-agents" count={own.length || undefined}>
-              Yours
-            </GroupHeading>
-            {own.length === 0 ? (
-              <EmptyHero
-                icon={<WrenchIcon size={20} />}
-                title="No specialists of your own yet"
-                actions={
-                  <Button size="sm" onClick={() => setDialog({ kind: 'new' })}>
-                    <PlusIcon size={11} /> Create one
-                  </Button>
+        {!agents.data ? (
+          <PanelMessage isLoading={agents.isLoading} error={agents.error} onRetry={reload} />
+        ) : (
+          <div className="flex flex-col gap-5">
+            {problems.length > 0 && (
+              <AgentProblems
+                problems={problems}
+                onFix={(problem) =>
+                  setDialog({ kind: 'fix', ...fixTarget(problem.file), problem: problem.problem })
                 }
-              >
-                Make one for work you hand off often, like research, coding or a security review.
-              </EmptyHero>
-            ) : (
-              <CardGrid label="Your specialists">
-                {shownOwn.map((specialist) => (
-                  <ItemCard
-                    key={specialist.name}
-                    icon={<WrenchIcon size={15} />}
-                    name={specialist.name}
-                    openTitle="Edit this specialist"
-                    onOpen={() => setDialog({ kind: 'edit', name: specialist.name })}
-                    badges={
-                      specialist.replacesBuiltIn && (
-                        <Badge tone="coral" className="h-4 px-1.5 text-[10.5px]">
-                          replaces built-in
-                        </Badge>
-                      )
-                    }
-                    description={specialist.description}
-                    meta={describeAccess(specialist)}
-                    corner={
-                      <>
-                        <CardAction
-                          label={`Edit ${specialistTitle(specialist.name)}`}
-                          onClick={() => setDialog({ kind: 'edit', name: specialist.name })}
-                        >
-                          <EditIcon size={13} />
-                        </CardAction>
-                        <CardAction
-                          tone="danger"
-                          label={`Delete the specialist ${specialistTitle(specialist.name)}`}
-                          onClick={() => setPending({ kind: 'specialist', name: specialist.name })}
-                        >
-                          <TrashIcon size={13} />
-                        </CardAction>
-                      </>
-                    }
-                  />
-                ))}
-              </CardGrid>
+                onDelete={(problem) => setPending({ kind: 'file', file: problem.file })}
+              />
             )}
-          </section>
 
-        </div>
-      )}
+            <div>
+              <LeadAgentCard workspaceId={workspaceId} team={team} count={own.length} />
 
-      <SectionNote>
-        Yours are kept in <span className="font-mono">.code-ai/{'<workspace>'}/agents/</span> and
-        used from your next message.
-      </SectionNote>
+              {own.length === 0 ? (
+                <TeamEmptyState
+                  onNew={() => setDialog({ kind: 'new' })}
+                  onStart={(start) => setDialog({ kind: 'new', start })}
+                />
+              ) : (
+                <section aria-labelledby="agent-team">
+                  <div className="mb-3 flex flex-wrap items-center gap-3">
+                    <h2 id="agent-team" className="eyebrow">
+                      Specialists
+                    </h2>
+                    <span className="text-[11px] font-semibold tabular-nums text-ink-3">
+                      {own.length}
+                    </span>
+                    {own.length > 5 && (
+                      <div className="ml-auto min-w-[200px] flex-1 [&>div]:mb-0 [&>div]:justify-end">
+                        <SearchBox
+                          value={query}
+                          onChange={setQuery}
+                          placeholder="Find a specialist"
+                          count={shown.length}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    className={
+                      isSplit
+                        ? 'grid items-start gap-5 [grid-template-columns:minmax(260px,340px)_minmax(0,1fr)]'
+                        : ''
+                    }
+                  >
+                    {/* The trunk the roster hangs off. */}
+                    <div className="ml-4 border-l border-line-strong pl-4">
+                      <AgentRoster
+                        specialists={shown}
+                        selected={current?.name ?? null}
+                        onSelect={select}
+                        renderDetail={isSplit ? undefined : detail}
+                      />
+                      {shown.length === 0 && (
+                        <p className="py-6 text-center text-[13px] text-ink-3">
+                          No specialist matches “{query.trim()}”.
+                        </p>
+                      )}
+                    </div>
+                    {isSplit && (
+                      <div className="sticky top-4 min-w-0">
+                        {current ? (
+                          detail(current)
+                        ) : (
+                          <p className="rounded-2xl border border-dashed border-line px-6 py-12 text-center text-[13px] text-ink-3">
+                            Pick a specialist to see its profile.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
+        )}
+
+        <SectionNote>
+          Specialists are kept in{' '}
+          <span className="font-mono">.code-ai/{'<workspace>'}/agents/</span> as Markdown files and
+          used from your next message.
+        </SectionNote>
+      </div>
 
       {dialog && (
         <AgentDialog
@@ -203,8 +238,9 @@ export function AgentsPanel({
             </>
           ) : (
             <>
-              <strong className="font-mono text-ink">{pending?.name}</strong> is deleted from this
-              workspace. The agent can&apos;t pick it from your next message.
+              <strong className="text-ink">{pending ? displayName(pending.name) : ''}</strong> (
+              <span className="font-mono">{pending?.name}</span>) is deleted from this workspace.
+              The main agent can&apos;t delegate to it from your next message.
             </>
           )
         }
@@ -213,59 +249,5 @@ export function AgentsPanel({
         onConfirm={() => void confirmDelete()}
       />
     </SectionPage>
-  );
-}
-
-/** Files in the agents folder the agent can't use, each with why and a way out. */
-function ProblemList({
-  problems,
-  onFix,
-  onDelete,
-}: {
-  problems: readonly AgentFileProblem[];
-  onFix: (problem: AgentFileProblem) => void;
-  onDelete: (problem: AgentFileProblem) => void;
-}) {
-  return (
-    <section
-      aria-labelledby="agent-file-problems"
-      className="rounded-xl border border-l-4 border-line border-l-warn bg-surface"
-    >
-      <h3
-        id="agent-file-problems"
-        className="flex items-center gap-1.5 px-3 pt-2.5 text-[12.5px] font-semibold text-ink"
-      >
-        <WarnIcon size={13} className="text-warn" />
-        {problems.length === 1 ? 'A file isn’t used' : `${problems.length} files aren’t used`}
-      </h3>
-      <ul className="divide-y divide-line-2">
-        {problems.map((problem) => (
-          <li key={problem.file} className="px-3 py-2">
-            <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-ink">
-                {problem.file}
-              </span>
-              <Button
-                size="sm"
-                onClick={() => onFix(problem)}
-                title="Rewrite this file with the form"
-              >
-                Fix
-              </Button>
-              <button
-                type="button"
-                title="Delete this file"
-                aria-label={`Delete ${problem.file}`}
-                onClick={() => onDelete(problem)}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-danger-bg hover:text-danger"
-              >
-                <CrossIcon size={12} />
-              </button>
-            </div>
-            <p className="mt-0.5 text-[12px] leading-snug text-ink-2">{problem.problem}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
