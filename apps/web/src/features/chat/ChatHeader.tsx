@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { IconButton } from '../../components/IconButton';
 import { ConversationIcon, CrossIcon, FileTintIcon, PanelIcon } from '../../lib/icons';
+import { scrollIntoContainer } from '../../lib/scrollIntoContainer';
 import { PAGE_TAB, pageTabId, type PageTab } from '../customize/pageTabs';
 import { PANEL_TAB_LABEL } from '../panel/panelTabs';
 import { fileTint } from '../panel/files/fileTint';
@@ -111,17 +112,14 @@ export function ChatHeader({
 }) {
   const activeIndex = activeFile === null ? -1 : files.findIndex((f) => f.path === activeFile);
   // A tab picked off-screen (e.g. a file just opened from the panel) scrolls into the strip.
+  // Only the strip scrolls: scrollIntoView would also scroll the page and the layout's boxes.
   useEffect(() => {
     if (activeIndex < 0) return;
-    document
-      .getElementById(fileTabId(activeIndex))
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    scrollIntoContainer(document.getElementById(fileTabId(activeIndex)), { axis: 'x' });
   }, [activeIndex]);
   useEffect(() => {
     if (activePage === null) return;
-    document
-      .getElementById(pageTabId(activePage))
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    scrollIntoContainer(document.getElementById(pageTabId(activePage)), { axis: 'x' });
   }, [activePage]);
   // Names shared by more than one open file get their folder beside them, as in VS Code.
   const nameCounts = new Map<string, number>();

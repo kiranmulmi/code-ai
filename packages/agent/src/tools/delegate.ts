@@ -27,7 +27,7 @@ ${renderSpecialists(specialists)}`,
       task: {
         type: 'string',
         description:
-          'Complete instructions for the sub-agent: goal, needed context (paths, names, decisions so far), constraints, and exactly what its final answer should contain.',
+          "Complete instructions for the sub-agent: goal, needed context (paths, names, decisions so far), constraints, and exactly what its final answer should contain. The user's request, your plan and your findings so far are added automatically; put in what they don't cover, such as the code excerpts it needs and its exact scope.",
       },
       agent: {
         type: 'string',

@@ -154,7 +154,7 @@ export function ChatSidebar({
       <nav
         id="chat-sidebar"
         aria-label="Chats"
-        className={`fixed inset-y-0 left-0 z-40 flex min-h-0 w-[min(300px,86vw)] flex-col border-r border-line bg-surface shadow-dialog transition-[transform,visibility,opacity] duration-300 xl:relative xl:z-10 xl:w-auto xl:translate-x-0 xl:overflow-hidden xl:border-line-2 xl:shadow-none xl:[&>*:not([role=separator])]:min-w-[var(--sidebar-w)] ${
+        className={`fixed inset-y-0 left-0 z-40 flex min-h-0 w-[min(300px,86vw)] flex-col border-r border-line bg-surface shadow-dialog transition-[transform,visibility,opacity] duration-300 xl:relative xl:z-10 xl:w-auto xl:translate-x-0 xl:overflow-clip xl:border-line-2 xl:shadow-none xl:[&>*:not([role=separator])]:min-w-[var(--sidebar-w)] ${
           isOpen ? 'translate-x-0' : '-translate-x-full max-xl:invisible'
         } ${isCollapsed ? 'xl:invisible xl:opacity-0' : ''}`}
       >

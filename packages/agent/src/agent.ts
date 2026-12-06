@@ -526,6 +526,10 @@ export function createAgent(options: AgentOptions): Agent {
   };
   /** The budget of the run in progress, for delegate_task. */
   let currentBudget: Budget | null = null;
+  /** What the run in progress was asked (with steering), handed to sub-agents as context. */
+  let currentRequest = '';
+  /** Where the run in progress starts in the conversation, for the context sub-agents get. */
+  let currentRunStart = 0;
   /** The team notes of the request in progress (a sub-agent uses its parent's). */
   let board: Board | null = team?.board ?? null;
   /** Sub-agents running now, and those waiting for a slot (maxParallelSubagents). */
@@ -805,6 +809,7 @@ export function createAgent(options: AgentOptions): Agent {
     if (skillList || skills.length) for (const name of SKILL_TOOLS) activeTools.add(name);
     const history = conversation.visible();
     const runStart = conversation.messages.length;
+    currentRunStart = runStart;
     // What was asked, for the planner, a summary or a write-up at the limit; messages the
     // user sends while the agent works are added to it.
     let request = [
@@ -815,6 +820,7 @@ export function createAgent(options: AgentOptions): Agent {
     ]
       .filter(Boolean)
       .join('\n\n');
+    currentRequest = request;
     const memories = await withMemories(request);
     conversation.addUser(memories.text, {
       display: prompt,
@@ -839,6 +845,7 @@ export function createAgent(options: AgentOptions): Agent {
       for (const { id, text, sentAt } of messages) {
         conversation.addUser(steeringMessage(text), { display: text, steeredAt: sentAt });
         request = `${request}\n\nAdded by the user while you worked:\n${text}`;
+        currentRequest = request;
         logger.record({ type: 'steer', text });
         emit({ type: 'steer', id, text, sentAt });
       }
@@ -1386,7 +1393,8 @@ export function createAgent(options: AgentOptions): Agent {
         chatId: undefined,
         logger: logger.scoped(chosen.name),
       });
-      const result = await child.run(task);
+      const context = leadContext();
+      const result = await child.run(context ? `${task}\n\n---\n\n${context}` : task);
       for (const call of result.calls) {
         budget.recordCall(call, { ...call, kind: 'subagent' });
       }
@@ -1406,6 +1414,29 @@ export function createAgent(options: AgentOptions): Agent {
     } finally {
       release();
     }
+  }
+
+  /**
+   * What a sub-agent is told of the lead's run, after its task: the user's request, the plan
+   * and the lead's tool calls and results so far (long ones cut), so it doesn't redo them.
+   */
+  function leadContext(): string {
+    if (!currentRequest) return '';
+    // The delegating step's own calls are included: they show the sibling sub-agents' scopes.
+    const findings = describeRun(conversation.messages.slice(currentRunStart + 1), {
+      perItem: CONTEXT.subagentContextItemChars,
+      total: CONTEXT.subagentContextTotalChars,
+    });
+    return [
+      "Context from the lead agent (you don't see its conversation, so this is what it knows so far; use it instead of re-reading or re-searching what is already here, and read files only for details missing from it):",
+      `The user's request:\n${currentRequest}`,
+      planner.plan ? `The lead's plan:\n${planner.render()}` : null,
+      findings
+        ? `What the lead has found so far (its tool calls and results, oldest first; long items are cut):\n${findings}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   async function summarizeAtLimit(

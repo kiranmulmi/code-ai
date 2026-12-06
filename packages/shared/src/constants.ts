@@ -85,6 +85,9 @@ export const CONTEXT = {
   /** the write-up when out of steps or tokens: each finding cut to this, and all of them to total */
   limitSummaryItemChars: 3_000,
   limitSummaryTotalChars: 60_000,
+  /** context handed to each sub-agent: the lead's findings so far, each cut to this, all to total */
+  subagentContextItemChars: 4_000,
+  subagentContextTotalChars: 40_000,
 };
 
 // ---------- Guardrails ----------

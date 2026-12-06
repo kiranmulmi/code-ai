@@ -213,6 +213,8 @@
   body,
   #root {
     height: 100%;
+    /* clip, not hidden: scrollIntoView can scroll a hidden box, which shifts the whole layout. */
+    overflow: clip;
   }
   body {
     @apply bg-bg font-sans text-ink antialiased;

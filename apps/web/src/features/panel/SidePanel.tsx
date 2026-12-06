@@ -83,7 +83,7 @@ export function SidePanel({
         aria-label="Files and tasks"
         // Wide screens: the column's width animates (ChatScreen) while the content keeps its
         // width and fades, so it slides in and out instead of squashing.
-        className={`fixed inset-y-0 right-0 z-40 flex min-h-0 w-[min(440px,92vw)] flex-col border-l border-line bg-surface shadow-dialog transition-[transform,visibility,opacity] duration-300 lg:relative lg:inset-auto lg:z-10 lg:w-auto lg:translate-x-0 lg:overflow-hidden lg:border-line-2 lg:shadow-none ${
+        className={`fixed inset-y-0 right-0 z-40 flex min-h-0 w-[min(440px,92vw)] flex-col border-l border-line bg-surface shadow-dialog transition-[transform,visibility,opacity] duration-300 lg:relative lg:inset-auto lg:z-10 lg:w-auto lg:translate-x-0 lg:overflow-clip lg:border-line-2 lg:shadow-none ${
           isDrawerOpen ? 'translate-x-0' : 'translate-x-full max-lg:invisible'
         } ${isCollapsed ? 'lg:invisible lg:opacity-0' : ''}`}
       >

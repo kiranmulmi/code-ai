@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
 import { EmptyState } from '../../../components/ui';
+import { scrollIntoContainer } from '../../../lib/scrollIntoContainer';
 import { formatListDate, groupByDate, isBlankNote, noteLabel, notePreview } from './noteList';
 
 /** One row of the list: a saved note, or the new draft (`id` null) at the top. */
@@ -43,7 +44,8 @@ export function NoteList({
   useEffect(() => {
     if (!selectedKey) return;
     const node = listRef.current?.querySelector(`#${CSS.escape(rowId(selectedKey))}`);
-    node?.scrollIntoView({ block: 'nearest' });
+    // Only the list scrolls: scrollIntoView would also scroll the page and the layout's boxes.
+    scrollIntoContainer(node);
   }, [selectedKey]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
