@@ -132,7 +132,7 @@ export function createApp(context: AppContext) {
   v1.use(mcpRouter(createMcpService(context, workspaces)));
   v1.use(pluginsRouter(createPluginsService(context, workspaces, models)));
   v1.use(filesRouter(files));
-  v1.use(gitRouter(git));
+  v1.use(gitRouter(git, models));
   v1.use(tasksRouter(tasks));
   v1.use(attachmentsRouter(attachments));
   v1.use(terminalRouter(terminals));

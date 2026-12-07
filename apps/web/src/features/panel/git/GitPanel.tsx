@@ -378,6 +378,7 @@ export function GitPanel({ workspaceId, isBusy }: { workspaceId: string; isBusy:
       ) : (
         <>
           <CommitBox
+            workspaceId={workspaceId}
             stagedCount={staged.length}
             isCommitting={action === 'commit'}
             isDisabled={isActing}

@@ -166,6 +166,7 @@ export {
   type GitChangedFile,
   type GitChanges,
   type GitCommitInput,
+  type GitCommitMessage,
   type GitFileDiff,
   type GitFileStatus,
   type GitPathsInput,

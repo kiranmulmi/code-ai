@@ -1,4 +1,4 @@
-import type { GitActionResult, GitChanges, GitFileDiff } from '@app/shared';
+import type { GitActionResult, GitChanges, GitCommitMessage, GitFileDiff } from '@app/shared';
 import { buildQuery, jsonBody, request } from '../../../lib/api';
 
 const path = (workspaceId: string) => `/workspaces/${encodeURIComponent(workspaceId)}/git`;
@@ -24,6 +24,11 @@ export function unstageGitFiles(workspaceId: string, paths: string[]): Promise<G
 /** Commits what is staged. */
 export function commitGit(workspaceId: string, message: string): Promise<GitActionResult> {
   return request<GitActionResult>(`${path(workspaceId)}/commit`, jsonBody('POST', { message }));
+}
+
+/** Asks the AI to write a commit message for the staged changes (all changes when none are staged). */
+export function suggestCommitMessage(workspaceId: string): Promise<GitCommitMessage> {
+  return request<GitCommitMessage>(`${path(workspaceId)}/commit-message`, jsonBody('POST', {}));
 }
 
 /** Pushes the current branch (publishing it to the remote when it has no upstream yet). */

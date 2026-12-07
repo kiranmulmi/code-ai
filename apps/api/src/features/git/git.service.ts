@@ -5,6 +5,7 @@ import type {
   GitFileDiff,
   GitFileStatus,
 } from '@app/shared';
+import type { CommitMessageInput } from '@app/agent';
 import { NotFoundError, ValidationError } from '../../lib/errors.js';
 import type { WorkspacesService } from '../workspaces/workspaces.service.js';
 import { runGit, runGitWrite, type GitWriteResult } from './run-git.js';
@@ -14,6 +15,12 @@ import { GIT_LIMITS } from '@app/shared';
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const MAX_FILES = GIT_LIMITS.maxFiles;
 const MAX_DIFF_BYTES = GIT_LIMITS.maxDiffBytes;
+
+/** Recent commit subjects the AI reads to match the repository's style. */
+const RECENT_SUBJECTS = 10;
+/** New (untracked) files whose contents go into a commit message's diff, and their size cap. */
+const MAX_UNTRACKED_DIFFS = 5;
+const MAX_UNTRACKED_DIFF_BYTES = 20_000;
 
 const DIFF_ARGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--no-renames'];
 
@@ -280,6 +287,64 @@ export function createGitService(workspaces: WorkspacesService) {
         );
         return { output: gitOutput(result), changes: await publicChanges(folder) };
       });
+    },
+
+    /**
+     * What the AI reads to write a commit message: the staged changes (what a commit takes),
+     * or every change in the folder when nothing is staged yet.
+     */
+    async commitMessageInput(workspaceId: string): Promise<CommitMessageInput> {
+      const { folder, repo } = await requireRepo(workspaceId);
+      const [changes, staged, log] = await Promise.all([
+        changesIn(folder),
+        runGit(repo.root, ['diff', '--cached', '--quiet']),
+        repo.hasHead
+          ? runGit(folder, ['log', '-n', String(RECENT_SUBJECTS), '--format=%s'])
+          : Promise.resolve(null),
+      ]);
+      const isStaged = staged?.code === 1;
+      const picked = changes.files.filter((file) => (isStaged ? file.isStaged : true));
+      let diff: string;
+      if (isStaged) {
+        // A commit takes everything staged in the repository, not only this folder.
+        const result = await runGit(repo.root, ['diff', '--cached', ...DIFF_ARGS], MAX_DIFF_BYTES);
+        diff = result?.isTruncated ? toLastLine(result.stdout) : (result?.stdout ?? '');
+      } else {
+        const result = await runGit(
+          folder,
+          ['diff', repo.base, ...DIFF_ARGS, '--', '.'],
+          MAX_DIFF_BYTES,
+        );
+        diff = result?.isTruncated ? toLastLine(result.stdout) : (result?.stdout ?? '');
+        // New files aren't in `git diff` until staged: add the first few small ones' contents.
+        const untracked = picked.filter((file) => file.status === 'untracked');
+        for (const file of untracked.slice(0, MAX_UNTRACKED_DIFFS)) {
+          if (diff.length >= MAX_DIFF_BYTES) break;
+          const added = await runGit(
+            repo.root,
+            ['diff', '--no-index', ...DIFF_ARGS, '--', '/dev/null', file.path],
+            MAX_UNTRACKED_DIFF_BYTES,
+          );
+          const output = added?.stdout ?? '';
+          if (!output || added?.isTruncated || !output.includes('\n@@')) continue;
+          diff += output.endsWith('\n') ? output : `${output}\n`;
+        }
+      }
+      if (!diff.trim() && picked.length === 0) {
+        throw new ValidationError('There are no changes to describe.');
+      }
+      return {
+        diff,
+        files: picked.map(({ path, status }) => ({ path, status })),
+        branch: repo.branch,
+        recentSubjects:
+          log?.code === 0
+            ? log.stdout
+                .split('\n')
+                .map((line) => line.trim())
+                .filter(Boolean)
+            : [],
+      };
     },
 
     /** Only a file `git status` lists here can be diffed, so the path is never free-form. */

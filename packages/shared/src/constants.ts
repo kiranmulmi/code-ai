@@ -346,6 +346,10 @@ export const GIT_LIMITS = {
   timeoutMs: 15_000,
   maxCommitMessage: 10_000,
   pushTimeoutMs: 120_000,
+  /** Most of a diff the AI reads to write a commit message. */
+  maxMessageDiffChars: 30_000,
+  /** How long the AI may take to write a commit message. */
+  commitMessageTimeoutMs: 60_000,
 };
 
 /** What the AI writers read of a project to understand it. */

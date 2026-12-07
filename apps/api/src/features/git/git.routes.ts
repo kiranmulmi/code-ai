@@ -1,15 +1,24 @@
 import { Router } from 'express';
-import { gitCommitBodySchema, gitDiffQuerySchema, gitPathsBodySchema } from '@app/shared';
+import { createModelCaller, suggestCommitMessage } from '@app/agent';
+import {
+  gitCommitBodySchema,
+  gitDiffQuerySchema,
+  gitPathsBodySchema,
+  type GitCommitMessage,
+} from '@app/shared';
 import { asyncHandler } from '../../lib/async-handler.js';
+import { ValidationError } from '../../lib/errors.js';
 import { param } from '../../lib/params.js';
 import { parse } from '../../lib/validate.js';
+import type { ModelsService } from '../models/models.service.js';
 import type { GitService } from './git.service.js';
 
 /**
  * The Git diff tab: what changed in the workspace's folder since the last commit, each file's
  * diff, and the few writes the tab offers: stage, unstage, commit what is staged, push.
+ * It also asks the default model to write a commit message for the changes.
  */
-export function gitRouter(git: GitService): Router {
+export function gitRouter(git: GitService, models: ModelsService): Router {
   const router = Router();
 
   router.get(
@@ -48,6 +57,18 @@ export function gitRouter(git: GitService): Router {
     asyncHandler(async (req, res) => {
       const { message } = parse(gitCommitBodySchema, req.body);
       res.json({ data: await git.commit(param(req, 'workspaceId'), message) });
+    }),
+  );
+
+  router.post(
+    '/workspaces/:workspaceId/git/commit-message',
+    asyncHandler(async (req, res) => {
+      const input = await git.commitMessageInput(param(req, 'workspaceId'));
+      const { settings } = await models.forRun(undefined, undefined);
+      const message = await suggestCommitMessage(createModelCaller(settings), input);
+      if (!message)
+        throw new ValidationError("The model didn't write a commit message. Try again.");
+      res.json({ data: { message } satisfies GitCommitMessage });
     }),
   );
 

@@ -75,3 +75,9 @@ export interface GitActionResult {
   /** the changes after the action */
   changes: GitChanges;
 }
+
+/** POST /v1/workspaces/:id/git/commit-message reply. */
+export interface GitCommitMessage {
+  /** the commit message the AI wrote for the changes */
+  message: string;
+}
