@@ -159,7 +159,9 @@ export function ActivityCard({
           isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
         }`}
       >
-        <div className="min-h-0 overflow-hidden">
+        {/* `relative` makes this the containing block, so absolutely positioned children (sr-only
+            text) stay clipped while folded instead of stretching the chat log's scroll height. */}
+        <div className="relative min-h-0 overflow-hidden">
           {/* The body hangs off a thin left rail under the header's icon: accent while live. */}
           <div
             className={`ml-2.5 mt-1 border-l pb-1 pl-[17px] pt-1.5 transition-colors ${isLive ? 'border-accent' : 'border-line-2'}`}
