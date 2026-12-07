@@ -251,7 +251,6 @@ export function NotesPanel({
       }
       forget(id, key);
       setPickedKey(next);
-      toast('Note deleted');
       if (isNarrow) setNarrowView('list');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the note."), 'error');

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { PAGE_TAB, type ViewTab } from '../customize/pageTabs';
 import { PANEL_TAB_LABEL } from '../panel/panelTabs';
 import { Chip, SectionLabel } from '../../components/ui';
@@ -69,56 +70,86 @@ export function GitChangeCount({
 }
 
 /**
- * The Workspace group in the chats sidebar: the agent tree (a live dot while a run goes), the
- * terminal, git diff (with the changed files' count) and notes, as far as the workspace shows
- * them. Picking one opens it as a closable tab in the middle section (or shows its open tab), as
- * the Customize rows do; picking the shown one again goes back to the chat.
+ * One view's row in the chats sidebar: the agent tree (a live dot while a run goes), the
+ * terminal, git diff (with the changed files' count) or notes. Picking it opens it as a closable
+ * tab in the middle section (or shows its open tab); picking the shown one again goes back to the
+ * chat. The agent tree's row sits in the Agent group (`AgentNav`), the rest in `ViewNav`.
+ */
+export function ViewRow({
+  view,
+  isActive,
+  onSelect,
+  isTreeLive = false,
+  gitChanges = null,
+}: {
+  view: ViewTab;
+  isActive: boolean;
+  onSelect: (view: ViewTab) => void;
+  isTreeLive?: boolean;
+  /** files changed since the last commit, for the Git diff row's count */
+  gitChanges?: GitChanges | null;
+}) {
+  const label = PANEL_TAB_LABEL[view];
+  const { Icon } = PAGE_TAB[view];
+  return (
+    <button
+      type="button"
+      aria-current={isActive ? 'page' : undefined}
+      onClick={() => onSelect(view)}
+      title={isActive ? 'Back to the chat' : label}
+      className={navRowClass(isActive)}
+    >
+      <span aria-hidden className={navIconClass(isActive)}>
+        <Icon size={11} />
+      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {view === 'tree' && isTreeLive && <LiveDot />}
+      {view === 'git' && <GitChangeCount changes={gitChanges} isActive={isActive} />}
+    </button>
+  );
+}
+
+/**
+ * The Workspace group in the chats sidebar: the terminal, git diff (with the changed files'
+ * count) and notes, as far as the workspace shows them (the agent tree is in the Agent group),
+ * then any extra rows (`children`, e.g. Workspace settings). Picking a view opens it as a closable
+ * tab in the middle section (or shows its open tab), as the Customize rows do; picking the shown
+ * one again goes back to the chat.
  */
 export function ViewNav({
   views,
   active,
   onSelect,
-  isTreeLive,
   gitChanges,
+  children,
 }: {
-  /** the views this workspace shows (`visibleCenterTabs` without the chat) */
+  /** the views this group lists (`visibleCenterTabs` without the chat and the agent tree) */
   views: readonly ViewTab[];
   /** the view whose tab shows in the middle section, null while the chat (or another tab) shows */
   active: ViewTab | null;
   onSelect: (view: ViewTab) => void;
-  isTreeLive: boolean;
   /** files changed since the last commit, for the Git diff row's count */
   gitChanges: GitChanges | null;
+  /** extra rows after the views, e.g. Workspace settings */
+  children?: ReactNode;
 }) {
-  if (views.length === 0) return null;
+  if (views.length === 0 && !children) return null;
   return (
     <div role="group" aria-labelledby="view-nav-label">
       <SectionLabel id="view-nav-label" as="p" className={NAV_SECTION_LABEL}>
         Workspace
       </SectionLabel>
       <div className="flex flex-col gap-px">
-        {views.map((view) => {
-          const isActive = active === view;
-          const label = PANEL_TAB_LABEL[view];
-          const { Icon } = PAGE_TAB[view];
-          return (
-            <button
-              key={view}
-              type="button"
-              aria-current={isActive ? 'page' : undefined}
-              onClick={() => onSelect(view)}
-              title={isActive ? 'Back to the chat' : label}
-              className={navRowClass(isActive)}
-            >
-              <span aria-hidden className={navIconClass(isActive)}>
-                <Icon size={11} />
-              </span>
-              <span className="min-w-0 flex-1 truncate">{label}</span>
-              {view === 'tree' && isTreeLive && <LiveDot />}
-              {view === 'git' && <GitChangeCount changes={gitChanges} isActive={isActive} />}
-            </button>
-          );
-        })}
+        {views.map((view) => (
+          <ViewRow
+            key={view}
+            view={view}
+            isActive={active === view}
+            onSelect={onSelect}
+            gitChanges={gitChanges}
+          />
+        ))}
+        {children}
       </div>
     </div>
   );

@@ -185,13 +185,6 @@ export function AgentDialog({
           await deleteAgent(workspaceId, target.replacesFile);
         }
       }
-      toast(
-        target.kind === 'edit'
-          ? 'Specialist saved'
-          : target.kind === 'fix'
-            ? 'File fixed'
-            : 'Specialist created',
-      );
       onChanged();
       onClose();
     } catch (cause) {
@@ -209,7 +202,6 @@ export function AgentDialog({
     setIsDeleting(true);
     try {
       await deleteAgent(workspaceId, editName);
-      toast('Specialist deleted');
       onChanged();
       onClose();
     } catch (cause) {

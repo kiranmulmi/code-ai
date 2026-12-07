@@ -338,7 +338,6 @@ export function AgentSettingsPage({ embed }: { embed?: EmbedOptions } = {}) {
       });
       setSaved(next);
       setDraft(toDraft(next));
-      toast('Agent settings saved');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't save the agent settings."), 'error');
     } finally {

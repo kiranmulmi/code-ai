@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
 import { LABEL } from '../../components/form';
 import { Spinner } from '../../components/Spinner';
-import { useToast } from '../../lib/toast';
 import { AuthCard } from './AuthCard';
 import { describeAuthError } from './authErrors';
 import { PRIMARY_BUTTON } from './authStyles';
@@ -20,7 +19,6 @@ export function SetPasswordPage({
   email: string | null;
   onDone: () => void;
 }) {
-  const toast = useToast();
   const [password, setPassword] = useState('');
   const [hasTriedSubmit, setHasTriedSubmit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,7 +34,6 @@ export function SetPasswordPage({
     try {
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
-      toast('Password updated');
       onDone();
     } catch (cause) {
       setProblem(describeAuthError(cause).message);

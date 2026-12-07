@@ -108,7 +108,6 @@ export function SkillsPanel({
     try {
       await deleteSkill(workspaceId, pending.name);
       skills.setData((current) => current?.filter((skill) => skill.name !== pending.name) ?? null);
-      toast('Skill deleted');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the skill."), 'error');
     } finally {
@@ -137,7 +136,6 @@ export function SkillsPanel({
         ),
       );
       setClash(null);
-      toast(replace ? `Skill "${skill.name}" replaced` : `Skill "${skill.name}" uploaded`);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409 && !replace) {
         setClash({ files, message: cause.message });

@@ -69,7 +69,6 @@ export function PluginsPanel({
     setSwitching(plugin.name);
     try {
       await patchMcpServer(workspaceId, plugin.name, { enabled: isOn });
-      toast(isOn ? `${plugin.name} is on here` : `${plugin.name} is off here`);
       reload();
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't change it."), 'error');

@@ -261,7 +261,6 @@ export function PluginDialog({
       setCodeBeforeFix(draft.code);
       setDraft((current) => ({ ...current, code: written.code }));
       setTest(null);
-      toast('AI changed the code. Test it again.');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't fix the code."), 'error');
     } finally {
@@ -351,7 +350,6 @@ export function PluginDialog({
       const plugin = pluginName
         ? await updatePlugin(pluginName, checked.data)
         : await createPlugin(checked.data);
-      toast(isEdit ? 'Plugin saved' : 'Plugin created');
       onSaved(plugin, pluginName);
       onClose();
     } catch (cause) {
@@ -369,7 +367,6 @@ export function PluginDialog({
     setIsDeleting(true);
     try {
       await deletePlugin(pluginName);
-      toast('Plugin deleted');
       onDeleted(pluginName);
       onClose();
     } catch (cause) {

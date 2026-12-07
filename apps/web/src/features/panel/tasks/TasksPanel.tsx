@@ -128,7 +128,6 @@ function CommandBox({
   workspaceId: string;
   onStarted: (task: BackgroundTask) => void;
 }) {
-  const toast = useToast();
   const [command, setCommand] = useState('');
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,7 +140,6 @@ function CommandBox({
     try {
       const task = await startTask(workspaceId, { command: text });
       setCommand('');
-      toast(`Started ${task.command}`);
       onStarted(task);
     } catch (cause) {
       setError(errorMessage(cause, "Couldn't start the command."));
@@ -215,7 +213,6 @@ function TaskRow({
     setIsStopping(true);
     try {
       await stopTask(workspaceId, task.id);
-      toast(`Stopped ${task.command}`);
       onStopped();
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't stop the task."), 'error');
@@ -228,7 +225,6 @@ function TaskRow({
     try {
       await stopTask(workspaceId, task.id);
       const started = await startTask(workspaceId, { command: task.command, cwd: task.cwd });
-      toast(`Restarted ${task.command}`);
       onRestarted(started);
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't restart the task."), 'error');

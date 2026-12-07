@@ -101,7 +101,6 @@ export function ChooseMcpServersModal({
     setIsSaving(true);
     try {
       await saveMcpEnabled(workspaceId, enabled);
-      toast('MCP servers saved');
       announceWorkspaceSaved();
       onSaved?.();
       onClose();

@@ -41,8 +41,11 @@ import { onWorkspaceSaved } from '../workspaces/workspaceEvents';
 import { rememberLastWorkspace } from '../workspaces/lastWorkspace';
 import { improvePrompt, saveChatSettings } from './api';
 import { ChatHeader, fileTabId } from './ChatHeader';
-import { ChatSidebar } from './ChatSidebar';
+import { ChatSidebar, WorkspaceSettingsRow } from './ChatSidebar';
+import { GearIcon } from '../../lib/icons';
 import { ViewNav } from './ViewNav';
+import { AgentNav } from './AgentNav';
+import type { CustomizeSection } from '../customize/sections';
 import { ChatView } from './ChatView';
 import { AutoApproveToggle } from './AutoApproveToggle';
 import { ModelControls } from './ModelControls';
@@ -67,8 +70,9 @@ const CHAT: CenterItem = { kind: 'chat' };
 
 /**
  * The chat screen for one workspace: the chats sidebar, the open chat, and the side panel
- * (files, tasks). The Workspace views (agent tree, terminal, git diff, notes), the Customize pages
- * (instructions, skills, agents, tools, MCP, memory) and the workspace's settings open from the
+ * (files, tasks). The Workspace views (terminal, git diff, notes), the Agent group (agent tree,
+ * agents, agent settings), the Customize pages (instructions, skills, tools, MCP, memory) and the
+ * workspace's settings open from the
  * chats sidebar as closable tabs, beside the chat and the open
  * files. `chatId` is null for a new chat. The workspace sidebar is ChatRoute's,
  * to its left, so it stays put while this screen is replaced by another workspace's.
@@ -104,14 +108,12 @@ export function ChatScreen({
     voiceModelId: helperModels.voiceModelId,
     imageModelId: helperModels.imageModelId,
     chooseVoiceModel: (id: string | null) =>
-      void chooseVoiceModel(id).then(
-        () => toast(id ? 'Voice model saved for this workspace' : 'Voice turned off'),
-        (cause: unknown) => toast(errorMessage(cause, "Couldn't save the voice model."), 'error'),
+      void chooseVoiceModel(id).catch((cause: unknown) =>
+        toast(errorMessage(cause, "Couldn't save the voice model."), 'error'),
       ),
     chooseImageModel: (id: string | null) =>
-      void chooseImageModel(id).then(
-        () => toast(id ? 'Image model saved' : 'Image model turned off'),
-        (cause: unknown) => toast(errorMessage(cause, "Couldn't save the image model."), 'error'),
+      void chooseImageModel(id).catch((cause: unknown) =>
+        toast(errorMessage(cause, "Couldn't save the image model."), 'error'),
       ),
   };
   // Like the model, a choice for the messages from here on (shown in warning colours while on).
@@ -446,6 +448,19 @@ export function ChatScreen({
   const workspaceList = workspaces.data ?? [];
   const shownView = shownPage && isViewPage(shownPage) ? shownPage : null;
   const shownCustomizePage = shownPage && isCustomizePage(shownPage) ? shownPage : null;
+  // A sidebar row opens its page, or goes back to the chat when its page shows.
+  const selectView = (view: ViewTab) => {
+    if (view === shownView) {
+      showChat();
+      setIsSidebarOpen(false);
+    } else openPage(view);
+  };
+  const openCustomize = (section: CustomizeSection) => {
+    if (section === shownCustomizePage) {
+      showChat();
+      setIsSidebarOpen(false);
+    } else openPage(section);
+  };
   const openSettings: OpenSettingsPage = {
     open: openPage,
     active: shownPage === 'workspace-settings' || shownPage === 'agent-settings' ? shownPage : null,
@@ -495,28 +510,41 @@ export function ChatScreen({
               onDeleted={onDeleted}
               views={
                 <ViewNav
-                  views={viewTabs}
+                  views={viewTabs.filter((view) => view !== 'tree')}
                   active={shownView}
-                  onSelect={(view) => {
-                    if (view === shownView) {
-                      showChat();
-                      setIsSidebarOpen(false);
-                    } else openPage(view);
-                  }}
-                  isTreeLive={isBusy}
+                  onSelect={selectView}
                   gitChanges={gitChanges}
+                >
+                  {workspace.data && (
+                    // The drawer has Workspace settings in its links, so only desktop shows it here.
+                    <div className="hidden xl:flex xl:flex-col">
+                      <WorkspaceSettingsRow
+                        workspace={workspace.data}
+                        page="settings"
+                        label="Workspace settings"
+                        icon={<GearIcon size={11} />}
+                      />
+                    </div>
+                  )}
+                </ViewNav>
+              }
+              agent={
+                <AgentNav
+                  hasTree={viewTabs.includes('tree')}
+                  isTreeActive={shownView === 'tree'}
+                  isTreeLive={isBusy}
+                  onSelectView={selectView}
+                  customizeData={customizeData}
+                  isAgentsActive={shownCustomizePage === 'agents'}
+                  onOpenCustomize={openCustomize}
+                  workspace={workspace.data}
                 />
               }
               customize={
                 <CustomizeNav
                   data={customizeData}
                   active={shownCustomizePage}
-                  onOpen={(section) => {
-                    if (section === shownCustomizePage) {
-                      showChat();
-                      setIsSidebarOpen(false);
-                    } else openPage(section);
-                  }}
+                  onOpen={openCustomize}
                 />
               }
             />

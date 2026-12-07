@@ -168,7 +168,6 @@ export function useMcpServerForm({
       const entry = serverName
         ? await replaceMcpServer(serverName, checked.data)
         : await addMcpServer(checked.data);
-      toast(isEdit ? 'MCP server saved' : 'MCP server added');
       onSaved?.(entry, serverName);
       onClose();
     } catch (cause) {
@@ -182,7 +181,6 @@ export function useMcpServerForm({
     setIsDeleting(true);
     try {
       await deleteMcpServer(serverName);
-      toast('MCP server deleted');
       onDeleted?.(serverName);
       onClose();
     } catch (cause) {

@@ -87,7 +87,6 @@ export function ModelsPage() {
     setPendingDefault(model.id);
     try {
       await makeDefaultModel(model.id);
-      toast(`${model.name} is now the default`);
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't change the default model."), 'error');
     } finally {
@@ -102,7 +101,6 @@ export function ModelsPage() {
     setIsDeleting(true);
     try {
       await deleteModel(toDelete.id);
-      toast('Model deleted');
       setToDelete(null);
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the model."), 'error');

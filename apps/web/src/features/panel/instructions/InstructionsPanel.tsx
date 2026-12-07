@@ -98,7 +98,6 @@ export function InstructionsPanel({
       await updateWorkspace(workspaceId, { instructions: parsed.data.instructions });
       onDraftChange(null);
       setFieldError(null);
-      toast('Instructions saved');
       announceWorkspaceSaved();
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't save the instructions."), 'error');

@@ -2,18 +2,9 @@ import { useState, type ReactNode } from 'react';
 import type { AppInfo, ChatSummary, Workspace } from '@app/shared';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
-import { SectionLabel } from '../../components/ui';
 import { Brand } from '../../layout/Brand';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  BrainIcon,
-  ChevronRightIcon,
-  ComposeIcon,
-  CrossIcon,
-  GearIcon,
-  PanelIcon,
-  SearchIcon,
-} from '../../lib/icons';
+import { ChevronRightIcon, ComposeIcon, CrossIcon, PanelIcon, SearchIcon } from '../../lib/icons';
 import { useOpenSettingsPage } from '../../layout/openSettingsPage';
 import { WorkspaceAvatar } from '../workspaces/WorkspaceAvatar';
 import { WorkspaceSwitcher } from '../workspaces/WorkspaceSwitcher';
@@ -21,14 +12,15 @@ import { ChatList } from './ChatList';
 import { AccountMenu } from '../auth/AccountMenu';
 import { SidebarLinks } from './SidebarLinks';
 import { SidebarResizer } from './SidebarResizer';
-import { NAV_SECTION_LABEL, navIconClass, navRowClass } from './sidebarNav';
+import { navIconClass, navRowClass } from './sidebarNav';
 import type { useSidebarWidth } from './useSidebarWidth';
 
 /**
- * A workspace settings page link for desktop (xl), at the bottom of the chats sidebar: opens
- * the page, or closes it when it's open.
+ * A workspace settings page link for desktop (xl) in the chats sidebar (Workspace settings in
+ * the Workspace group, Agent settings in the Agent group): opens the page, or closes it when
+ * it's open.
  */
-function WorkspaceSettingsRow({
+export function WorkspaceSettingsRow({
   workspace,
   page,
   label,
@@ -85,7 +77,8 @@ function WorkspaceSettingsRow({
 
 /**
  * The brand, the open workspace's name, new chat, search and the workspace's chats, then the
- * middle section's views (Workspace), Customize, the settings links and the workspace switcher:
+ * middle section's views and Workspace settings (Workspace), the agent's rows (Agent), Customize,
+ * and in the drawer the settings links and the workspace switcher:
  * a column on wide screens (collapsible, sliding away as its column shrinks), a drawer on small
  * ones.
  */
@@ -110,6 +103,7 @@ export function ChatSidebar({
   onRenamed,
   onDeleted,
   views,
+  agent,
   customize,
 }: {
   isOpen: boolean;
@@ -134,9 +128,11 @@ export function ChatSidebar({
   onNewChat: () => void;
   onRenamed: (chat: ChatSummary) => void;
   onDeleted: (chatId: string) => void;
-  /** The Workspace group (`ViewNav`: agent tree, terminal, git diff, notes), below the chats. */
+  /** The Workspace group (`ViewNav`: terminal, git diff, notes, workspace settings), below the chats. */
   views?: ReactNode;
-  /** The Customize group (`CustomizeNav`), above the settings links. */
+  /** The Agent group (`AgentNav`: agent tree, agents, agent settings), between Workspace and Customize. */
+  agent?: ReactNode;
+  /** The Customize group (`CustomizeNav`), the last group. */
   customize?: ReactNode;
 }) {
   const [query, setQuery] = useState('');
@@ -261,32 +257,13 @@ export function ChatSidebar({
           onDeleted={onDeleted}
         />
 
-        {/* The middle section's views (Workspace), what shapes the agent here (Customize) and,
-            on desktop, the workspace's settings: one stack of labelled groups. */}
+        {/* The middle section's views and, on desktop, the workspace's settings (Workspace), the
+            agent's rows (Agent) and what shapes the agent here (Customize): one stack of
+            labelled groups. */}
         <div className="flex max-h-[50%] shrink-0 flex-col gap-1 overflow-y-auto border-t border-line-2 px-2 pb-2 [scrollbar-width:thin]">
           {views}
+          {agent}
           {customize}
-          {workspace && (
-            <div role="group" aria-labelledby="settings-nav-label" className="hidden xl:block">
-              <SectionLabel id="settings-nav-label" as="p" className={NAV_SECTION_LABEL}>
-                Settings
-              </SectionLabel>
-              <div className="flex flex-col gap-px">
-                <WorkspaceSettingsRow
-                  workspace={workspace}
-                  page="settings"
-                  label="Workspace settings"
-                  icon={<GearIcon size={11} />}
-                />
-                <WorkspaceSettingsRow
-                  workspace={workspace}
-                  page="agent-settings"
-                  label="Agent settings"
-                  icon={<BrainIcon size={11} />}
-                />
-              </div>
-            </div>
-          )}
         </div>
 
         {/* The drawer has every link; at xl Workspace settings is now in the chats sidebar and the rest is in the workspace sidebar. */}

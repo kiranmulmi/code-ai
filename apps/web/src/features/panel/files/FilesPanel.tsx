@@ -85,7 +85,6 @@ export function FilesPanel({
     const to = slash >= 0 ? `${from.slice(0, slash)}/${newName}` : newName;
     try {
       const entry = await renameEntry(workspaceId, { from, to });
-      toast(`Renamed to ${entry.path}`);
       setReveal(entry);
       refresh();
     } catch (cause) {
@@ -109,7 +108,6 @@ export function FilesPanel({
     setIsDeleting(true);
     try {
       await deleteEntry(workspaceId, pendingDelete.path);
-      toast(`Deleted ${pendingDelete.path}`);
       setPendingDelete(null);
       refresh();
     } catch (cause) {
@@ -138,7 +136,6 @@ export function FilesPanel({
       toast(errorMessage(cause, `Couldn't create the ${kind}.`), 'error');
       throw cause;
     }
-    toast(`Created ${entry.path}`);
     setCreating(null);
     setReveal(entry);
     files.reload();

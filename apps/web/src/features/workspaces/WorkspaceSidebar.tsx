@@ -130,10 +130,9 @@ export function WorkspaceSidebar({
   const setOpen = (id: string, isOpen: boolean) =>
     setClosedIds(isOpen ? closedIds.filter((c) => c !== id) : [...closedIds, id]);
 
-  const run = async (action: () => Promise<unknown>, failure: string, success?: string) => {
+  const run = async (action: () => Promise<unknown>, failure: string) => {
     try {
       await action();
-      if (success) toast(success);
     } catch (cause) {
       toast(errorMessage(cause, failure), 'error');
     } finally {
@@ -154,11 +153,7 @@ export function WorkspaceSidebar({
   const confirmDelete = async () => {
     if (!deleting) return;
     setIsDeleting(true);
-    await run(
-      () => deleteWorkspaceGroup(deleting.id),
-      "Couldn't delete the folder.",
-      `Deleted ${deleting.name}; its workspaces are kept.`,
-    );
+    await run(() => deleteWorkspaceGroup(deleting.id), "Couldn't delete the folder.");
     setIsDeleting(false);
     setDeleting(null);
   };

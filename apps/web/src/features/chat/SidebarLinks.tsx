@@ -7,7 +7,6 @@ import { useOpenSettingsPage, type SettingsPage } from '../../layout/openSetting
 import { errorMessage } from '../../lib/api';
 import { BrainIcon, GearIcon, InstallIcon, PlusIcon, WarnIcon } from '../../lib/icons';
 import { useInstallApp } from '../../lib/installApp';
-import { useToast } from '../../lib/toast';
 import { NAV_SECTION_LABEL, navIconClass, navRowClass } from './sidebarNav';
 
 function SidebarLink({
@@ -124,7 +123,6 @@ export function SidebarLinks({
   const hasApp = only !== 'workspace';
   const isOffline = hasApp && Boolean(error) && !info;
   const { canInstall, install } = useInstallApp();
-  const toast = useToast();
   return (
     <div className="flex shrink-0 flex-col gap-px px-2 pb-2 pt-1">
       {isOffline && (
@@ -172,11 +170,7 @@ export function SidebarLinks({
       {hasApp && canInstall && (
         <button
           type="button"
-          onClick={() => {
-            void install().then((isInstalled) => {
-              if (isInstalled) toast('Installed. Open Code AI from your apps.');
-            });
-          }}
+          onClick={() => void install()}
           title="Open Code AI in its own window, from your dock or start menu"
           className={navRowClass(false)}
         >

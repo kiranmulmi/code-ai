@@ -7,14 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AlertCircleIcon, CheckIcon, CrossIcon, InfoIcon, WarnIcon } from './icons';
+import { AlertCircleIcon, CrossIcon, InfoIcon, WarnIcon } from './icons';
 import { WEB_APP } from '@app/shared';
 
 /**
- * success: it worked. error: it failed. warning: it partly worked, or something changed
- * under the user (e.g. "That chat no longer exists."). info: neutral news.
+ * No success toasts: saves, renames and deletes are silent. error: it failed. warning: it
+ * partly worked, or something changed under the user (e.g. "That chat no longer exists.").
+ * info: neutral news.
  */
-export type ToastKind = 'success' | 'error' | 'warning' | 'info';
+export type ToastKind = 'error' | 'warning' | 'info';
 
 type ToastItem = {
   id: number;
@@ -24,7 +25,7 @@ type ToastItem = {
   version: number;
 };
 
-type ShowToast = (message: string, kind?: ToastKind) => void;
+type ShowToast = (message: string, kind: ToastKind) => void;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
@@ -47,13 +48,6 @@ const LOOK: Record<
   ToastKind,
   { label: string; border: string; badge: string; bar: string; icon: ReactNode }
 > = {
-  success: {
-    label: 'Success',
-    border: 'border-l-success-line',
-    badge: 'bg-success-bg text-success',
-    bar: 'bg-success-line',
-    icon: <CheckIcon size={14} />,
-  },
   error: {
     label: 'Error',
     border: 'border-l-danger-line',
@@ -88,7 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((list) => list.filter((t) => t.id !== id));
   }, []);
 
-  const show = useCallback<ShowToast>((message, kind = 'success') => {
+  const show = useCallback<ShowToast>((message, kind) => {
     setItems((list) => {
       const same = list.find((t) => t.message === message && t.kind === kind);
       if (same) {

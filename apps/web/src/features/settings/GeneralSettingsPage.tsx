@@ -116,7 +116,6 @@ export function GeneralSettingsPage() {
       });
       setSaved(pick(next));
       setDraft(pick(next));
-      toast('Settings saved');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't save the settings."), 'error');
     } finally {

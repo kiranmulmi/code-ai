@@ -65,13 +65,12 @@ export function McpPanel({
   // The workspace form (a popup over this screen) may have turned servers on or off.
   useEffect(() => onWorkspaceSaved(reload), [reload]);
 
-  const save = async (key: string, action: () => Promise<McpOverview>, message: string) => {
+  const save = async (key: string, action: () => Promise<McpOverview>) => {
     setPending(key);
     try {
       const next = await action();
       setData(() => next);
       onChange?.();
-      toast(message);
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't change the MCP servers."), 'error');
     } finally {
@@ -107,10 +106,8 @@ export function McpPanel({
   const select = (name: string) => setPicked((now) => (!isSplit && now === name ? '' : name));
 
   const toggle = (server: McpServerStatus, isOn: boolean) =>
-    void save(
-      `toggle:${server.name}`,
-      () => patchMcpServer(workspaceId, server.name, { enabled: isOn }),
-      isOn ? `${server.name} turned on` : `${server.name} turned off`,
+    void save(`toggle:${server.name}`, () =>
+      patchMcpServer(workspaceId, server.name, { enabled: isOn }),
     );
 
   const detail = (server: McpServerStatus) => (
@@ -124,19 +121,13 @@ export function McpPanel({
       onToggle={(isOn) => toggle(server, isOn)}
       onEdit={() => setEditing(server.name)}
       onRestart={() =>
-        void save(
-          `restart:${server.name}`,
-          () => restartMcpServer(workspaceId, server.name),
-          `${server.name} restarted`,
-        )
+        void save(`restart:${server.name}`, () => restartMcpServer(workspaceId, server.name))
       }
       onAutoApprove={(tool, isOn) => {
         const current = server.config.autoApprove ?? [];
         const autoApprove = isOn ? [...current, tool] : current.filter((name) => name !== tool);
-        void save(
-          `tool:${server.name}`,
-          () => patchMcpServer(workspaceId, server.name, { autoApprove }),
-          isOn ? `${tool} runs without asking` : `${tool} asks before it runs`,
+        void save(`tool:${server.name}`, () =>
+          patchMcpServer(workspaceId, server.name, { autoApprove }),
         );
       }}
     />
@@ -231,13 +222,7 @@ export function McpPanel({
                       size="sm"
                       disabled={isBusy || pending !== null}
                       title={isBusy ? 'Wait for the agent to finish' : undefined}
-                      onClick={() =>
-                        void save(
-                          'approve',
-                          () => approveMcpConfig(workspaceId),
-                          'MCP servers approved',
-                        )
-                      }
+                      onClick={() => void save('approve', () => approveMcpConfig(workspaceId))}
                     >
                       {pending === 'approve' && <Spinner size={12} />}
                       Approve and start

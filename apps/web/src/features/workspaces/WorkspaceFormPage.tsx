@@ -364,12 +364,11 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
     };
   }, [workspaceId]);
 
-  const save = async (write: () => Promise<Workspace>, message: string) => {
+  const save = async (write: () => Promise<Workspace>) => {
     setErrors({});
     setIsSaving(true);
     try {
       const workspace = await write();
-      toast(message);
       announceWorkspaceSaved();
       if (embed) {
         setLoaded(workspace);
@@ -442,7 +441,7 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
         quickChatModelId: quickChatModelId || null,
       });
       if (!parsed.success) return showErrors(toFieldErrors(parsed.error.issues));
-      void save(() => updateWorkspace(workspaceId, parsed.data), 'Workspace saved');
+      void save(() => updateWorkspace(workspaceId, parsed.data));
     } else {
       const parsed = workspaceInputSchema.safeParse({
         name,
@@ -454,7 +453,7 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
         quickChatModelId: quickChatModelId || null,
       });
       if (!parsed.success) return showErrors(toFieldErrors(parsed.error.issues));
-      void save(() => createWorkspace(parsed.data), 'Workspace created');
+      void save(() => createWorkspace(parsed.data));
     }
   };
 
@@ -462,8 +461,7 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
     if (!workspaceId) return;
     setIsDeleting(true);
     try {
-      const { filesKeptAt } = await deleteWorkspace(workspaceId);
-      toast(`Workspace deleted. Its files are still in ${filesKeptAt}.`);
+      await deleteWorkspace(workspaceId);
       navigate('/', { replace: true });
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the workspace."), 'error');

@@ -42,11 +42,6 @@ export function MemoryPanel({
           ? await clearMemories(workspaceId)
           : await deleteMemory(workspaceId, pending.memory.id);
       setData(() => result.memories);
-      toast(
-        pending.kind === 'all'
-          ? `Cleared ${plural(result.removed, 'memory', 'memories')}`
-          : 'Memory deleted',
-      );
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the memory."), 'error');
     } finally {

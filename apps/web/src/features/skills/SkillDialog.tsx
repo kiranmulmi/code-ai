@@ -201,7 +201,6 @@ export function SkillDialog({
       const skill = skillName
         ? await updateSkill(workspaceId, skillName, checked.data)
         : await createSkill(workspaceId, checked.data);
-      toast(isEdit ? 'Skill saved' : 'Skill created');
       onSaved(skill, skillName);
       onClose();
     } catch (cause) {
@@ -219,7 +218,6 @@ export function SkillDialog({
     setIsDeleting(true);
     try {
       await deleteSkill(workspaceId, skillName);
-      toast('Skill deleted');
       onDeleted(skillName);
       onClose();
     } catch (cause) {

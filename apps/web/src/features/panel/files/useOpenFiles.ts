@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FileContent } from '@app/shared';
-import { useToast } from '../../../lib/toast';
 import { fetchFileContent, saveFile as writeFile } from './api';
 
 /** A file open in its own editor tab. */
@@ -34,7 +33,6 @@ export interface OpenFiles {
  * showing is the caller's business.
  */
 export function useOpenFiles(workspaceId: string): OpenFiles {
-  const toast = useToast();
   const [files, setFiles] = useState<OpenFile[]>([]);
   // Read by openFile so an open file isn't fetched again, without making it depend on `files`.
   const latest = useRef(files);
@@ -86,7 +84,6 @@ export function useOpenFiles(workspaceId: string): OpenFiles {
   const saveFile = useCallback(
     async (path: string, content: string, baseVersion?: string) => {
       const saved = await writeFile(workspaceId, { path, content, baseVersion });
-      toast(`Saved ${path}`);
       if (workspace.current === workspaceId) {
         setFiles((list) =>
           list.map((open) =>
@@ -96,7 +93,7 @@ export function useOpenFiles(workspaceId: string): OpenFiles {
       }
       return saved;
     },
-    [workspaceId, toast],
+    [workspaceId],
   );
 
   const reloadFile = useCallback(

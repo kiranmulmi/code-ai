@@ -47,7 +47,6 @@ export function ChatList({
   const rename = async (chat: ChatSummary, title: string) => {
     try {
       onRenamed(await renameChat(chat.id, title));
-      toast('Chat renamed');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't rename the chat."), 'error');
     }
@@ -59,7 +58,6 @@ export function ChatList({
     try {
       await deleteChat(pendingDelete.id);
       onDeleted(pendingDelete.id);
-      toast('Chat deleted');
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the chat."), 'error');
     } finally {

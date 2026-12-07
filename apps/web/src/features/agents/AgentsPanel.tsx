@@ -71,7 +71,6 @@ export function AgentsPanel({
     setIsDeleting(true);
     try {
       await deleteAgent(workspaceId, pending.kind === 'file' ? pending.file : pending.name);
-      toast(pending.kind === 'file' ? 'File deleted' : 'Specialist deleted');
       if (pending.kind === 'specialist' && pending.name === picked) setPicked(null);
       reload();
     } catch (cause) {

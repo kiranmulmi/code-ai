@@ -177,7 +177,6 @@ export function ModelFormPage() {
     try {
       if (modelId) await updateModel(modelId, { ...body, apiKey: apiKeyChange });
       else await createModel({ ...body, apiKey: apiKeyChange ?? '' });
-      toast(isEdit ? 'Model saved' : 'Model added');
       navigate(backTo);
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't save the model."), 'error');
@@ -190,7 +189,6 @@ export function ModelFormPage() {
     setIsDeleting(true);
     try {
       await deleteModel(modelId);
-      toast('Model deleted');
       navigate(backTo, { replace: true });
     } catch (cause) {
       toast(errorMessage(cause, "Couldn't delete the model."), 'error');
