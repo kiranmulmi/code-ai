@@ -16,7 +16,7 @@ export const NAV_GROUP_LABEL = 'eyebrow block px-2.5 pb-1 pt-3';
 
 /** A row's frame and selected state (accent left edge), without its size or padding. */
 export function rowStateClass(isActive: boolean): string {
-  return `relative flex min-w-0 items-center rounded-lg border-l-[3px] transition-colors duration-150 ${
+  return `relative flex min-w-0 items-center rounded-r-lg border-l-[3px] transition-colors duration-150 ${
     isActive
       ? 'border-l-accent bg-accent-soft text-ink'
       : 'border-l-transparent text-ink-2 hover:bg-surface-2 hover:text-ink'

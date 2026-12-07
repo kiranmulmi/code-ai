@@ -146,7 +146,7 @@ export function FolderRow({
         onDoubleClick={onRename}
         aria-expanded={isOpen}
         title={group.name}
-        className={`flex h-8 w-full items-center gap-2 rounded-lg border-l-[3px] border-l-transparent pl-2 pr-2 text-left text-[12.5px] font-semibold transition-colors ${
+        className={`flex h-8 w-full items-center gap-2 rounded-r-lg border-l-[3px] border-l-transparent pl-2 pr-2 text-left text-[12.5px] font-semibold transition-colors ${
           drag.draggable ? 'cursor-grab active:cursor-grabbing' : ''
         } ${
           isDropTarget
