@@ -344,6 +344,8 @@ export const GIT_LIMITS = {
   maxDiffBytes: 400_000,
   maxOutputBytes: 4_000_000,
   timeoutMs: 15_000,
+  maxCommitMessage: 10_000,
+  pushTimeoutMs: 120_000,
 };
 
 /** What the AI writers read of a project to understand it. */

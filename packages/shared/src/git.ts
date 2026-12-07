@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LIMITS } from './constants.js';
+import { GIT_LIMITS, LIMITS } from './constants.js';
 
 /** How a file differs from the last commit (staged and unstaged changes together). */
 export type GitFileStatus = 'modified' | 'added' | 'deleted' | 'untracked' | 'conflicted';
@@ -29,6 +29,14 @@ export interface GitChanges {
   files: GitChangedFile[];
   /** true when there were more changed files than listed */
   isTruncated: boolean;
+  /** the branch's upstream, e.g. "origin/main"; null when none is set (or detached / not a repo) */
+  upstream: string | null;
+  /** commits on this branch not on its upstream yet (to push); 0 without an upstream */
+  ahead: number;
+  /** commits on the upstream not on this branch yet; 0 without an upstream */
+  behind: number;
+  /** whether the repository has at least one remote (push is possible) */
+  hasRemote: boolean;
 }
 
 /** GET /v1/workspaces/:id/git/diff?path=: one changed file's unified diff. */
@@ -44,3 +52,26 @@ export interface GitFileDiff {
 export const gitDiffQuerySchema = z.object({
   path: z.string().min(1, 'Say which file.').max(LIMITS.folderPath),
 });
+
+/** POST /v1/workspaces/:id/git/stage and /git/unstage: which listed files to (un)stage. */
+export const gitPathsBodySchema = z.object({
+  paths: z
+    .array(z.string().min(1).max(LIMITS.folderPath))
+    .min(1, 'Say which files.')
+    .max(GIT_LIMITS.maxFiles),
+});
+export type GitPathsInput = z.infer<typeof gitPathsBodySchema>;
+
+/** POST /v1/workspaces/:id/git/commit: commits what is staged. */
+export const gitCommitBodySchema = z.object({
+  message: z.string().trim().min(1, 'Write a commit message.').max(GIT_LIMITS.maxCommitMessage),
+});
+export type GitCommitInput = z.infer<typeof gitCommitBodySchema>;
+
+/** POST /v1/workspaces/:id/git/commit and /git/push reply. */
+export interface GitActionResult {
+  /** git's own summary (stdout + stderr, trimmed), e.g. "[main 1a2b3c4] Fix x" */
+  output: string;
+  /** the changes after the action */
+  changes: GitChanges;
+}

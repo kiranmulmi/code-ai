@@ -159,11 +159,16 @@ export {
   folderChildrenQuerySchema,
 } from './files.js';
 export {
+  gitCommitBodySchema,
   gitDiffQuerySchema,
+  gitPathsBodySchema,
+  type GitActionResult,
   type GitChangedFile,
   type GitChanges,
+  type GitCommitInput,
   type GitFileDiff,
   type GitFileStatus,
+  type GitPathsInput,
 } from './git.js';
 
 export {

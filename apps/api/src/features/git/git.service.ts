@@ -1,7 +1,13 @@
-import type { GitChangedFile, GitChanges, GitFileDiff, GitFileStatus } from '@app/shared';
-import { NotFoundError } from '../../lib/errors.js';
+import type {
+  GitActionResult,
+  GitChangedFile,
+  GitChanges,
+  GitFileDiff,
+  GitFileStatus,
+} from '@app/shared';
+import { NotFoundError, ValidationError } from '../../lib/errors.js';
 import type { WorkspacesService } from '../workspaces/workspaces.service.js';
-import { runGit } from './run-git.js';
+import { runGit, runGitWrite, type GitWriteResult } from './run-git.js';
 import { GIT_LIMITS } from '@app/shared';
 
 /** git's empty tree: the base to diff against in a repository with no commit yet. */
@@ -41,30 +47,82 @@ function parseNumstat(
 /** Cuts at the last whole line, so a long diff ends cleanly. */
 const toLastLine = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf('\n') + 1));
 
+/** Longest git message passed on in an error. */
+const MAX_ERROR_CHARS = 2_000;
+
+/** Pathspecs that match these exact paths (no globs), relative to the repository's top. */
+const literal = (paths: string[]) => paths.map((path) => `:(literal)${path}`);
+
+/** git's own words (stderr and stdout), trimmed and kept short. */
+function gitOutput(result: GitWriteResult): string {
+  return [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join('\n');
+}
+
+/** Throws a ValidationError with git's message when it failed or couldn't start. */
+function check(result: GitWriteResult | null, what: string): GitWriteResult {
+  if (!result) throw new ValidationError(`Couldn't run git to ${what}. Is git installed?`);
+  if (result.code === 0) return result;
+  if (result.code === null) throw new ValidationError(`git took too long to ${what}.`);
+  const message = (result.stderr.trim() || result.stdout.trim()).slice(0, MAX_ERROR_CHARS);
+  throw new ValidationError(message || `git couldn't ${what}.`);
+}
+
 export function createGitService(workspaces: WorkspacesService) {
+  /** One write at a time per repository, so two clicks never meet at `.git/index.lock`. */
+  const queues = new Map<string, Promise<unknown>>();
+  function serialised<T>(root: string, work: () => Promise<T>): Promise<T> {
+    const previous = queues.get(root) ?? Promise.resolve();
+    const next = previous.then(work, work);
+    const settled = next.then(
+      () => {},
+      () => {},
+    );
+    queues.set(root, settled);
+    void settled.then(() => {
+      if (queues.get(root) === settled) queues.delete(root);
+    });
+    return next;
+  }
+
   /** The repository around the workspace folder, or null when there is none. */
   async function repoOf(folder: string) {
     const top = await runGit(folder, ['rev-parse', '--show-toplevel']);
     if (!top || top.code !== 0) return null;
     const root = top.stdout.trim();
-    const [branch, head] = await Promise.all([
+    const [branch, head, upstream, remotes] = await Promise.all([
       runGit(folder, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
       runGit(folder, ['rev-parse', '--verify', '--quiet', 'HEAD']),
+      runGit(folder, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']),
+      runGit(folder, ['remote']),
     ]);
     return {
       root,
       branch: branch?.code === 0 ? branch.stdout.trim() || null : null,
+      hasHead: head?.code === 0,
       base: head?.code === 0 ? 'HEAD' : EMPTY_TREE,
+      upstream: upstream?.code === 0 ? upstream.stdout.trim() || null : null,
+      remotes: remotes?.code === 0 ? remotes.stdout.split('\n').filter(Boolean) : [],
     };
   }
 
   async function changesIn(folder: string): Promise<GitChanges & { base: string }> {
     const repo = await repoOf(folder);
     if (!repo) {
-      return { isRepo: false, branch: null, root: null, files: [], isTruncated: false, base: '' };
+      return {
+        isRepo: false,
+        branch: null,
+        root: null,
+        files: [],
+        isTruncated: false,
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+        hasRemote: false,
+        base: '',
+      };
     }
     // Paths come back relative to the repository's top; `-- .` keeps them to this folder.
-    const [status, numstat] = await Promise.all([
+    const [status, numstat, counted] = await Promise.all([
       runGit(folder, [
         'status',
         '--porcelain=v1',
@@ -75,7 +133,13 @@ export function createGitService(workspaces: WorkspacesService) {
         '.',
       ]),
       runGit(folder, ['diff', repo.base, '--numstat', '-z', ...DIFF_ARGS, '--', '.']),
+      // "behind<TAB>ahead": commits only on the upstream, then only here.
+      repo.upstream
+        ? runGit(folder, ['rev-list', '--left-right', '--count', '@{u}...HEAD'])
+        : Promise.resolve(null),
     ]);
+    const [behind = 0, ahead = 0] =
+      counted?.code === 0 ? counted.stdout.trim().split(/\s+/).map(Number) : [];
     const counts = parseNumstat(numstat?.stdout ?? '');
     const files: GitChangedFile[] = [];
     for (const entry of (status?.stdout ?? '').split('\0')) {
@@ -101,15 +165,121 @@ export function createGitService(workspaces: WorkspacesService) {
       root: repo.root,
       files: files.slice(0, MAX_FILES),
       isTruncated: files.length > MAX_FILES || Boolean(status?.isTruncated),
+      upstream: repo.upstream,
+      ahead: Number.isFinite(ahead) ? ahead : 0,
+      behind: Number.isFinite(behind) ? behind : 0,
+      hasRemote: repo.remotes.length > 0,
       base: repo.base,
     };
+  }
+
+  /** The changes without the internal diff base, as the API sends them. */
+  async function publicChanges(folder: string): Promise<GitChanges> {
+    const { base: _base, ...changes } = await changesIn(folder);
+    return changes;
+  }
+
+  /** The repository around a workspace's folder; ValidationError when there is none. */
+  async function requireRepo(workspaceId: string) {
+    const { path } = await workspaces.require(workspaceId);
+    const repo = await repoOf(path);
+    if (!repo) throw new ValidationError("This folder isn't in a git repository.");
+    return { folder: path, repo };
+  }
+
+  /**
+   * The listed files among `requested` that `pick` keeps. Only paths `git status` lists here
+   * are allowed, so a path is never free-form.
+   */
+  async function listed(
+    folder: string,
+    requested: string[],
+    pick: (file: GitChangedFile) => boolean,
+  ): Promise<string[]> {
+    const { files } = await changesIn(folder);
+    const byPath = new Map(files.map((file) => [file.path, file]));
+    const missing = requested.find((path) => !byPath.has(path));
+    if (missing !== undefined) {
+      throw new NotFoundError(`${missing} has no changes to show. Refresh the list.`);
+    }
+    return [...new Set(requested)].filter((path) => pick(byPath.get(path) as GitChangedFile));
   }
 
   return {
     async changes(workspaceId: string): Promise<GitChanges> {
       const { path } = await workspaces.require(workspaceId);
-      const { base: _base, ...changes } = await changesIn(path);
-      return changes;
+      return publicChanges(path);
+    },
+
+    /** `git add -A` for listed files (-A so a deleted file's removal is staged too). */
+    async stage(workspaceId: string, paths: string[]): Promise<GitChanges> {
+      const { folder, repo } = await requireRepo(workspaceId);
+      return serialised(repo.root, async () => {
+        const toStage = await listed(folder, paths, (file) => file.isUnstaged);
+        if (toStage.length > 0) {
+          check(
+            await runGitWrite(repo.root, ['add', '-A', '--', ...literal(toStage)]),
+            'stage the files',
+          );
+        }
+        return publicChanges(folder);
+      });
+    },
+
+    /** Takes listed files out of the index again; their changes stay in the files. */
+    async unstage(workspaceId: string, paths: string[]): Promise<GitChanges> {
+      const { folder, repo } = await requireRepo(workspaceId);
+      return serialised(repo.root, async () => {
+        const toUnstage = await listed(folder, paths, (file) => file.isStaged);
+        if (toUnstage.length > 0) {
+          // No commit yet: nothing to reset to, so drop them from the index instead.
+          const args = repo.hasHead
+            ? ['reset', '-q', '--', ...literal(toUnstage)]
+            : ['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...literal(toUnstage)];
+          check(await runGitWrite(repo.root, args), 'unstage the files');
+        }
+        return publicChanges(folder);
+      });
+    },
+
+    /** Commits what is staged in the repository (git's hooks run as usual). */
+    async commit(workspaceId: string, message: string): Promise<GitActionResult> {
+      const { folder, repo } = await requireRepo(workspaceId);
+      return serialised(repo.root, async () => {
+        const staged = await runGit(repo.root, ['diff', '--cached', '--quiet']);
+        if (staged?.code !== 1) throw new ValidationError('Nothing is staged to commit.');
+        // Hooks (lint-staged, say) can take a while, so the longer limit.
+        const result = check(
+          await runGitWrite(repo.root, ['commit', '-F', '-'], {
+            input: message,
+            timeoutMs: GIT_LIMITS.pushTimeoutMs,
+          }),
+          'commit',
+        );
+        return { output: gitOutput(result), changes: await publicChanges(folder) };
+      });
+    },
+
+    /** Pushes the current branch; publishes it (sets its upstream) when it has none yet. */
+    async push(workspaceId: string): Promise<GitActionResult> {
+      const { folder, repo } = await requireRepo(workspaceId);
+      if (!repo.branch) throw new ValidationError('Check out a branch first: HEAD is detached.');
+      if (repo.remotes.length === 0) {
+        throw new ValidationError('This repository has no remote to push to.');
+      }
+      const branch = repo.branch;
+      const remote = repo.remotes.includes('origin') ? 'origin' : (repo.remotes[0] as string);
+      return serialised(repo.root, async () => {
+        const args = repo.upstream ? ['push'] : ['push', '--set-upstream', remote, branch];
+        const result = check(
+          await runGitWrite(repo.root, args, {
+            timeoutMs: GIT_LIMITS.pushTimeoutMs,
+            isNetwork: true,
+          }),
+          'push',
+        );
+        return { output: gitOutput(result), changes: await publicChanges(folder) };
+      });
     },
 
     /** Only a file `git status` lists here can be diffed, so the path is never free-form. */
