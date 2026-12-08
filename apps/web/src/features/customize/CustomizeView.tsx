@@ -1,6 +1,7 @@
 import type { Memory, Skill, Workspace } from '@app/shared';
 import type { AsyncResource } from '../../lib/useAsync';
 import { AgentsPanel } from '../agents/AgentsPanel';
+import { HistoryPanel } from '../history/HistoryPanel';
 import { McpPanel } from '../mcp/McpPanel';
 import { MemoryPanel } from '../panel/memory/MemoryPanel';
 import { InstructionsPanel } from '../panel/instructions/InstructionsPanel';
@@ -79,6 +80,7 @@ export function CustomizeView({
         />
       )}
       {section === 'memory' && <MemoryPanel workspaceId={workspaceId} memories={memories} />}
+      {section === 'history' && <HistoryPanel workspaceId={workspaceId} />}
     </div>
   );
 }

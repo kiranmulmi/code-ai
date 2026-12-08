@@ -39,6 +39,8 @@ import { notesRouter } from './features/notes/notes.routes.js';
 import { pluginsRouter } from './features/plugins/plugins.routes.js';
 import { createPluginsService } from './features/plugins/plugins.service.js';
 import { createNotesService } from './features/notes/notes.service.js';
+import { versionsRouter } from './features/versions/versions.routes.js';
+import { createVersionsService } from './features/versions/versions.service.js';
 import { SKILL_UPLOAD_BODY_LIMIT, createSkillsService } from './features/skills/skills.service.js';
 import { modelsRouter } from './features/models/models.routes.js';
 import { createModelsService } from './features/models/models.service.js';
@@ -128,6 +130,7 @@ export function createApp(context: AppContext) {
   v1.use(skillsRouter(skills));
   v1.use(agentsRouter(createAgentsService(context, workspaces)));
   v1.use(notesRouter(createNotesService(context, workspaces)));
+  v1.use(versionsRouter(createVersionsService(context, workspaces)));
   v1.use(voiceRouter(createVoiceService(context, workspaces)));
   v1.use(mcpRouter(createMcpService(context, workspaces)));
   v1.use(pluginsRouter(createPluginsService(context, workspaces, models)));

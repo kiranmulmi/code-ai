@@ -6,6 +6,7 @@ export const CUSTOMIZE_SECTIONS = [
   'tools',
   'mcp',
   'memory',
+  'history',
 ] as const;
 
 export type CustomizeSection = (typeof CUSTOMIZE_SECTIONS)[number];

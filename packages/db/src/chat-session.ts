@@ -101,9 +101,9 @@ export async function runInChat({
     extraTools: mcp ? await mcpTools(store, workspace, mcp, agentOptions) : [],
     tasks: tasks?.forWorkspace(workspace.id, chat.id),
     // Tool plugins can be written, tested and saved from the chat.
-    plugins: pluginWorkshop(store, workspace, mcp),
+    plugins: pluginWorkshop(store, workspace, mcp, chat.id),
     // The app's settings can be read and (with approval) changed from the chat.
-    appControl: appControl(store, workspace, mcp),
+    appControl: appControl(store, workspace, mcp, chat.id),
   });
 
   const fromSeq = rows.length;

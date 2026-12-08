@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import {
   AgentTreeIcon,
   BrainIcon,
+  ClockIcon,
   GearIcon,
   GitDiffIcon,
   InstructionsIcon,
@@ -44,6 +45,7 @@ export const PAGE_TAB: Record<PageTab, { label: string; Icon: ComponentType<{ si
     tools: { label: 'Tools', Icon: TerminalIcon },
     mcp: { label: 'MCP servers', Icon: ServerIcon },
     memory: { label: 'Memory', Icon: BrainIcon },
+    history: { label: 'History', Icon: ClockIcon },
     'workspace-settings': { label: 'Workspace settings', Icon: GearIcon },
     'agent-settings': { label: 'Agent settings', Icon: BrainIcon },
   };

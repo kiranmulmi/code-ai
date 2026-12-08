@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   BrainIcon,
+  ClockIcon,
   InstructionsIcon,
   ServerIcon,
   SkillIcon,
@@ -31,13 +32,14 @@ const SECTION: Record<CustomizeSection, SectionInfo> = {
   tools: { label: 'Tools', hint: 'Plugins AI writes for you', icon: <TerminalIcon size={11} /> },
   mcp: { label: 'MCP servers', hint: 'Outside apps and data', icon: <ServerIcon size={11} /> },
   memory: { label: 'Memory', hint: 'What it remembers', icon: <BrainIcon size={11} /> },
+  history: { label: 'History', hint: 'Undo changes the agent made', icon: <ClockIcon size={11} /> },
 };
 
 /**
  * Behavior, then capabilities, then knowledge: one row each in the sidebar. Agents is in the
  * Agent group (`AgentNav`), with the agent tree and the agent settings.
  */
-const ORDER: CustomizeSection[] = ['instructions', 'skills', 'tools', 'mcp', 'memory'];
+const ORDER: CustomizeSection[] = ['instructions', 'skills', 'tools', 'mcp', 'memory', 'history'];
 
 /**
  * One Customize page's row in the chats sidebar, with its count (or its dot). Picking it shows

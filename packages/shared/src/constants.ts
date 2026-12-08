@@ -280,7 +280,7 @@ export const AGENT_LIMITS = {
   /** a file is read only up to this size */
   fileBytes: 32 * 1024,
   nameLength: 40,
-  descriptionLength: 300,
+  descriptionLength: 2000,
   /** the role text under the front matter */
   instructionsChars: 20_000,
 } as const;

@@ -1,6 +1,7 @@
 // All storage, so the rest of the app never touches the data files. There is no database:
 // the app's own data (the list of workspaces, models, agent settings, MCP servers, mcp.json
-// approvals) lives in ~/.code-ai/ (app-home.ts). Everything about one
+// approvals, the version history of changes the chat made) lives in ~/.code-ai/ (app-home.ts).
+// Everything about one
 // workspace (including which MCP servers are on), chats, messages, runs, memory and its
 // instructions, lives in the workspace folder under .code-ai/<workspace>/ (workspace-data.ts),
 // so several workspaces can share a folder.
@@ -41,6 +42,7 @@ import { PluginStore } from './plugins.js';
 import { McpTrust } from './mcp-trust.js';
 import { ModelStore } from './models.js';
 import { SettingsStore } from './settings.js';
+import { VersionStore } from './versions.js';
 import { WorkspaceMcp } from './workspace-mcp.js';
 import { WorkspaceList, type SavedWorkspace, type SavedWorkspaceGroup } from './workspaces.js';
 import {
@@ -74,6 +76,11 @@ export class Store {
   readonly mcpServers: McpServerStore;
   /** Tool plugins made in the Tools tab (plugins/ in the app home), each also one of `mcpServers`. */
   readonly plugins: PluginStore;
+  /**
+   * Earlier versions of what the chat changed (change_app_settings, save_tool_plugin), for the
+   * History page to show and restore (version-snapshots.ts).
+   */
+  readonly versions: VersionStore;
 
   /** `appHome`: the folder for the app's own settings files (default ~/.code-ai). */
   constructor({ appHome = DEFAULT_APP_HOME }: { appHome?: string } = {}) {
@@ -83,6 +90,7 @@ export class Store {
     this.settings = new SettingsStore(appHomeFile(appHome, 'agentSettings'));
     this.mcpServers = new McpServerStore(appHomeFile(appHome, 'mcpServers'));
     this.plugins = new PluginStore(appHome, this.mcpServers);
+    this.versions = new VersionStore(appHomeFile(appHome, 'versions'));
   }
 
   // ---------- Workspaces ----------

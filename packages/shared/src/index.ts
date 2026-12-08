@@ -320,3 +320,12 @@ export {
   type AppChangeInput,
   type AppSection,
 } from './app-control.js';
+
+export {
+  VERSION_LIMIT,
+  VERSION_SOURCES,
+  type VersionDetail,
+  type VersionRestoreResult,
+  type VersionSource,
+  type VersionSummary,
+} from './version.js';

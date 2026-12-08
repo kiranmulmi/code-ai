@@ -1,7 +1,8 @@
 // The chat agent's view of the app's settings (read_app_settings, change_app_settings in
 // @app/agent): the workspace, its instructions and agent settings, its specialists, skills,
 // notes and memory here; MCP servers, tool plugins and models in app-control-integrations.ts.
-// Every write goes through the same Zod schemas and store methods as the API.
+// Every write goes through the same Zod schemas and store methods as the API, and is
+// recorded in the version history first (recordAppChange in version-snapshots.ts).
 import type { AppControl, McpHub } from '@app/agent';
 import {
   agentSettingsSchema,
@@ -19,6 +20,7 @@ import type { ZodError } from 'zod';
 import { readIntegration, writeIntegration } from './app-control-integrations.js';
 import { InputError } from './errors.js';
 import type { Store } from './store.js';
+import { recordAppChange } from './version-snapshots.js';
 import { AgentExistsError } from './workspace-agents.js';
 import { SkillExistsError } from './workspace-skills.js';
 
@@ -113,6 +115,8 @@ export function appControl(
   store: Store,
   workspace: Pick<Workspace, 'id' | 'path' | 'name'>,
   hub?: McpHub,
+  /** The chat the changes come from, kept with each recorded version. */
+  chatId: string | null = null,
 ): AppControl {
   /** Read again every call: a rename moves the workspace's data folder. */
   const current = async (): Promise<Workspace> => {
@@ -403,6 +407,28 @@ export function appControl(
     return `Updated memory ${saved.id}: ${saved.fact}`;
   };
 
+  /** The change itself, once write() has checked the section takes the action. */
+  const apply = async (ws: Workspace, input: AppChangeInput): Promise<string> => {
+    const { section } = input;
+    if (isIntegration(section)) return writeIntegration(store, ws, hub, { ...input, section });
+    switch (section) {
+      case 'workspace':
+        return setWorkspace(ws, requireData(input));
+      case 'instructions':
+        return setInstructions(ws, requireData(input));
+      case 'agent_settings':
+        return setAgentSettings(ws, requireData(input));
+      case 'agents':
+        return writeAgents(ws, input);
+      case 'skills':
+        return writeSkills(ws, input);
+      case 'notes':
+        return writeNotes(ws, input);
+      case 'memory':
+        return writeMemory(ws, input);
+    }
+  };
+
   return {
     async read(section, name) {
       const ws = await current();
@@ -428,29 +454,16 @@ export function appControl(
     async write(input) {
       const ws = await current();
       const { section } = input;
-      if (isIntegration(section)) return writeIntegration(store, ws, hub, { ...input, section });
-      const valid = ACTIONS[section];
-      if (!valid.includes(input.action)) {
-        throw new InputError(
-          `Section "${section}" doesn't take action "${input.action}". Use: ${valid.join(', ')}.`,
-        );
+      // Invalid input fails here, before anything is recorded in the history.
+      if (!isIntegration(section)) {
+        const valid = ACTIONS[section];
+        if (!valid.includes(input.action)) {
+          throw new InputError(
+            `Section "${section}" doesn't take action "${input.action}". Use: ${valid.join(', ')}.`,
+          );
+        }
       }
-      switch (section) {
-        case 'workspace':
-          return setWorkspace(ws, requireData(input));
-        case 'instructions':
-          return setInstructions(ws, requireData(input));
-        case 'agent_settings':
-          return setAgentSettings(ws, requireData(input));
-        case 'agents':
-          return writeAgents(ws, input);
-        case 'skills':
-          return writeSkills(ws, input);
-        case 'notes':
-          return writeNotes(ws, input);
-        case 'memory':
-          return writeMemory(ws, input);
-      }
+      return recordAppChange(store, ws, chatId, input, () => apply(ws, input));
     },
   };
 }

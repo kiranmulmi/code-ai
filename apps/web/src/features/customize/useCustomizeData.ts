@@ -59,6 +59,8 @@ export function useCustomizeData({
     tools: { value: enabled.filter((name) => pluginNames.has(name)).length, title: 'on here' },
     mcp: { value: enabled.length, title: 'on here' },
     memory: { value: memories.data?.length ?? 0, title: 'saved' },
+    // The History page loads its own list (it reloads as it opens and on the agent's changes).
+    history: { value: null, title: 'versions' },
   };
   const hasProblems = (agents.data?.problems.length ?? 0) > 0;
 
