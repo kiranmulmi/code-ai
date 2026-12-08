@@ -127,7 +127,8 @@ function guidance(
       : null,
     hasAppControl
       ? `App settings:
-- You can view and change this app's settings from the chat: the workspace's settings and instructions, the agent settings, specialists (agents), skills, notes, memory, MCP servers, tool plugins and models. Read the current values with read_app_settings first, and change them with change_app_settings only when the user asks. Never invent API keys or secret values.`
+- You can view and change this app's settings from the chat: the workspace's settings and instructions, the agent settings, specialists (agents), skills, notes, memory, MCP servers, tool plugins and models. Read the current values with read_app_settings first, and change them with change_app_settings only when the user asks. Never invent API keys or secret values.
+- A message may point at a setting with \`@settings:<section>\` or \`@settings:<section>/<name>\` (e.g. \`@settings:skills/code-review\`): that's the section and item the user means. Read it with read_app_settings (that section and name) before answering about it or changing it. A reference alone isn't a request to change anything.`
       : null,
     memory.join('\n'),
   ].filter((part): part is string => part !== null);

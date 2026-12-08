@@ -316,6 +316,8 @@ export {
   APP_SECTIONS,
   APP_SETTINGS_READ_TOOL,
   APP_SETTINGS_WRITE_TOOL,
+  SETTING_REF_PREFIX,
+  settingRef,
   type AppAction,
   type AppChangeInput,
   type AppSection,

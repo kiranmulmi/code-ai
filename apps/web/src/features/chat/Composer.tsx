@@ -7,7 +7,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { ATTACHMENT_LIMITS, attachmentKind, type Attachment, type Usage } from '@app/shared';
+import {
+  ATTACHMENT_LIMITS,
+  attachmentKind,
+  settingRef,
+  type Attachment,
+  type Usage,
+} from '@app/shared';
 import { PATH_DRAG_TYPE, desktopPathOf } from '../../lib/dragPath';
 import { Spinner } from '../../components/Spinner';
 import { errorMessage } from '../../lib/api';
@@ -33,6 +39,8 @@ import {
 } from './pathTokens';
 import type { ReturnedDraft } from './useConversation';
 import { useDraftAttachments } from './useDraftAttachments';
+import { MentionMenu } from './MentionMenu';
+import { filterMentions, useSettingMentions, type SettingMention } from './useSettingMentions';
 import { DictationButton } from '../voice/DictationButton';
 import { RecordingBar } from '../voice/RecordingBar';
 import { useDictation } from '../voice/useDictation';
@@ -44,6 +52,32 @@ const MAX_HEIGHT = 240;
 /** The message box's text layout. */
 const BOX_TEXT =
   'px-4 pb-1 pt-3 text-[14px] leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] [scrollbar-gutter:stable]';
+
+/** What may follow an `@` while the settings picker is open (no line breaks). */
+const MENTION_QUERY = /^[\w\-. ]{0,40}$/;
+
+/** An `@` being typed: where it is in the box's text, and what follows it up to the caret. */
+interface Mention {
+  start: number;
+  query: string;
+}
+
+/**
+ * The `@` the caret is typing after, if any: at the start or after a space, not part of a path
+ * or setting already in the box, followed by up to 40 name characters (not starting with a space).
+ */
+function findMention(draft: Draft, caret: number): Mention | null {
+  const before = draft.text.slice(0, caret);
+  const start = before.lastIndexOf('@');
+  if (start === -1) return null;
+  if (start > 0 && !/\s/.test(before.charAt(start - 1))) return null;
+  const query = before.slice(start + 1);
+  if (query.startsWith(' ') || !MENTION_QUERY.test(query)) return null;
+  const isInToken = draft.tokens.some(
+    (token) => token.start <= start && start < token.start + token.label.length,
+  );
+  return isInToken ? null : { start, query };
+}
 
 /**
  * The message box: Enter sends, Shift+Enter adds a line. `controls` pick the model. Files
@@ -123,6 +157,7 @@ export function Composer({
       .then((text) => {
         setBeforeImprove(before);
         setDraft(plainDraft(text));
+        setCaret(null);
         ref.current?.focus();
       })
       .catch((cause: unknown) => setImproveError(errorMessage(cause, "Couldn't improve it.")))
@@ -132,6 +167,7 @@ export function Composer({
     if (beforeImprove === null) return;
     setDraft(beforeImprove);
     setBeforeImprove(null);
+    setCaret(null);
     ref.current?.focus();
   };
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -153,6 +189,54 @@ export function Composer({
   const canSubmit = isSteering
     ? !disabled && !isStopping && value.trim() !== ''
     : !disabled && hasModel && !files.isUploading && hasContent;
+
+  // The @ settings picker: where the caret is (null with text selected), the `@` the user closed
+  // with Esc (it stays closed until another one), and the highlighted row, for which `@` query.
+  const [caret, setCaret] = useState<number | null>(null);
+  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
+  const found = disabled || caret === null ? null : findMention(draft, caret);
+  const mention = found && found.start !== dismissedAt ? found : null;
+  const mentionKey = mention ? `${mention.start}:${mention.query}` : '';
+  const [active, setActive] = useState({ key: '', index: 0 });
+  const { items: mentionItems, isLoading: isLoadingMentions } = useSettingMentions(
+    workspaceId,
+    mention !== null,
+  );
+  const matches = mention ? filterMentions(mentionItems, mention.query) : [];
+  const activeIndex =
+    active.key === mentionKey ? Math.min(active.index, Math.max(matches.length - 1, 0)) : 0;
+  const setActiveIndex = (index: number) => setActive({ key: mentionKey, index });
+
+  /** Follow the caret (typing, clicks, arrow keys), for the @ picker. */
+  const trackCaret = (box: HTMLTextAreaElement) =>
+    setCaret(box.selectionStart === box.selectionEnd ? box.selectionStart : null);
+
+  /** Put the picked setting in place of the `@` and what's typed after it, as a chip. */
+  const pickMention = (item: SettingMention) => {
+    if (!mention) return;
+    const end = ref.current?.selectionStart ?? mention.start + 1 + mention.query.length;
+    const next = insert(draft, mention.start, end, [
+      { label: `@${item.label}`, value: settingRef(item.section, item.name) },
+    ]);
+    setDraft(next.draft);
+    placeCaret(next.caret);
+  };
+
+  /** The @ button: types an `@` at the caret, which opens the picker. */
+  const startMention = () => {
+    const box = ref.current;
+    const next = insert(
+      draft,
+      box?.selectionStart ?? value.length,
+      box?.selectionEnd ?? value.length,
+      ['@'],
+    );
+    // `insert` spaces the `@` from the text after it; the caret goes right after the `@`.
+    const at = next.draft.text.charAt(next.caret - 1) === '@' ? next.caret : next.caret - 1;
+    setDraft(next.draft);
+    setDismissedAt(null);
+    placeCaret(at);
+  };
 
   useAutoHeight(ref, value, MAX_HEIGHT);
 
@@ -179,6 +263,8 @@ export function Composer({
     event?.preventDefault();
     if (!canSubmit) return;
     const message = serialize(draft);
+    setCaret(0);
+    setDismissedAt(null);
     if (isSteering) {
       onSteer(message);
       setDraft(EMPTY_DRAFT);
@@ -228,6 +314,7 @@ export function Composer({
   /** Put the caret at `caret` once the box shows the new text. */
   const placeCaret = (caret: number) => {
     const box = ref.current;
+    setCaret(caret);
     requestAnimationFrame(() => {
       box?.focus();
       box?.setSelectionRange(caret, caret);
@@ -259,6 +346,7 @@ export function Composer({
       onSend(message, files.ready);
       files.clear();
     }
+    setCaret(null);
     setDraft(EMPTY_DRAFT);
     setBeforeImprove(null);
     setImproveError(null);
@@ -359,9 +447,20 @@ export function Composer({
             ref={ref}
             rows={2}
             value={value}
-            onChange={(event) =>
-              setDraft(edit(draft, event.target.value, event.target.selectionEnd))
-            }
+            onChange={(event) => {
+              const box = event.target;
+              setDraft(edit(draft, box.value, box.selectionEnd));
+              trackCaret(box);
+              // The `@` closed with Esc is gone: a new one there opens the picker again.
+              if (dismissedAt !== null && box.value.charAt(dismissedAt) !== '@') {
+                setDismissedAt(null);
+              }
+            }}
+            onSelect={(event) => trackCaret(event.currentTarget)}
+            onKeyUp={(event) => trackCaret(event.currentTarget)}
+            onClick={(event) => trackCaret(event.currentTarget)}
+            // Clicking a row doesn't blur the box (the menu prevents it), so this is leaving it.
+            onBlur={() => setCaret(null)}
             onScroll={(event) => {
               if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop;
             }}
@@ -373,6 +472,28 @@ export function Composer({
             }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
+              // The @ picker takes the arrows, Enter / Tab (pick) and Esc (close) while open.
+              if (mention) {
+                const count = matches.length;
+                if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && count > 0) {
+                  event.preventDefault();
+                  const step = event.key === 'ArrowDown' ? 1 : -1;
+                  setActiveIndex((activeIndex + step + count) % count);
+                  return;
+                }
+                const picked = matches[activeIndex];
+                if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && picked) {
+                  event.preventDefault();
+                  pickMention(picked);
+                  return;
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDismissedAt(mention.start);
+                  return;
+                }
+              }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 submit();
@@ -393,16 +514,34 @@ export function Composer({
                 ? 'Add to the task: the agent reads it before its next step…'
                 : disabled
                   ? 'The agent is working…'
-                  : 'Message the agent…'
+                  : 'Message the agent… (@ to reference a setting)'
             }
             name="message"
             aria-label="Message"
+            aria-autocomplete="list"
+            aria-expanded={mention !== null}
             className={`${BOX_TEXT} relative block w-full resize-none bg-transparent caret-ink outline-none placeholder:text-ink-3 focus-visible:outline-none ${
               hasPaths
                 ? 'text-transparent selection:bg-[color-mix(in_srgb,var(--selection)_60%,transparent)]'
                 : 'text-ink'
             }`}
           />
+          {mention && (
+            // Above the box: the composer sits at the bottom of the screen.
+            <div
+              onClick={(event) => event.stopPropagation()}
+              className="absolute bottom-[calc(100%+6px)] left-3 z-30"
+            >
+              <MentionMenu
+                items={matches}
+                activeIndex={activeIndex}
+                isLoading={isLoadingMentions}
+                query={mention.query}
+                onPick={pickMention}
+                onHover={setActiveIndex}
+              />
+            </div>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2 rounded-b-2xl border-t border-line-2 bg-subtle px-2.5 py-2">
           <div className="flex min-w-0 items-center gap-1">
@@ -451,6 +590,19 @@ export function Composer({
               className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 outline-none transition-colors duration-150 hover:bg-accent-bg hover:text-accent-2 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-ink-3"
             >
               {isImproving ? <Spinner size={13} label="Improving" /> : <WandIcon size={16} />}
+            </button>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                startMention();
+              }}
+              disabled={disabled}
+              aria-label="Reference a setting"
+              title="Reference a setting: skills, agents, notes, memory, models…"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-semibold text-ink-3 outline-none transition-colors duration-150 hover:bg-accent-bg hover:text-accent-2 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-ink-3"
+            >
+              <span aria-hidden>@</span>
             </button>
             {beforeImprove !== null && !isImproving && (
               <button

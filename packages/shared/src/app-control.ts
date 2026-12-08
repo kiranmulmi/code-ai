@@ -36,3 +36,15 @@ export interface AppChangeInput {
   /** the fields to write; which ones depends on the section (see the tool's description) */
   data?: Record<string, unknown>;
 }
+
+/**
+ * How a chat message points at one of the app's settings (the composer's @ picker): the section,
+ * and for one item its name (agents, skills, MCP servers, plugins) or id (notes, memory, models),
+ * as read_app_settings takes them. E.g. `@settings:skills/code-review`, `@settings:instructions`.
+ */
+export const SETTING_REF_PREFIX = '@settings:';
+
+/** A reference to a settings section, or to one item in it. */
+export function settingRef(section: AppSection, name?: string): string {
+  return `${SETTING_REF_PREFIX}${section}${name ? `/${name}` : ''}`;
+}
