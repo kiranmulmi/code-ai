@@ -230,6 +230,11 @@ export const LIMITS = {
   instructions: 8000,
   folderPath: 1024,
   filePreviewBytes: 200_000,
+  /** the largest file sent as-is for a read-only preview (images, PDFs, Word, Excel) */
+  fileRawBytes: 50_000_000,
+  /** rows and columns of each sheet a spreadsheet preview shows; the rest is cut */
+  previewSheetRows: 1000,
+  previewSheetColumns: 100,
   modelName: 80,
   modelId: 200,
   modelUrl: 500,

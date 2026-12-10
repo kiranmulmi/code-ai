@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fileExtension } from './attachment.js';
 import { FILE_EDIT_MAX_CHARS, FILES_PANEL, LIMITS } from './constants.js';
 
 /** One entry of a folder in the Files panel. */
@@ -109,6 +110,48 @@ export interface CreatedEntry {
 export const fileContentQuerySchema = z.object({
   path: z.string().min(1, 'Say which file to open.'),
 });
+
+/** Files the app shows read-only (rendered), not in the text editor. */
+export type FilePreviewKind = 'image' | 'pdf' | 'document' | 'spreadsheet';
+
+const PREVIEW_KINDS: Record<string, FilePreviewKind> = {
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  svg: 'image',
+  bmp: 'image',
+  ico: 'image',
+  avif: 'image',
+  pdf: 'pdf',
+  docx: 'document',
+  xlsx: 'spreadsheet',
+  xlsm: 'spreadsheet',
+};
+
+/** The preview kind for a path by its extension (any case), or null for a text file. */
+export function filePreviewKind(path: string): FilePreviewKind | null {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return PREVIEW_KINDS[fileExtension(name)] ?? null;
+}
+
+/** One sheet of a spreadsheet preview. */
+export interface SpreadsheetPreviewSheet {
+  name: string;
+  /** cell text, row by row; cut to `LIMITS.previewSheetRows` × `LIMITS.previewSheetColumns` */
+  rows: string[][];
+  /** the sheet's real size, which `rows` may not reach */
+  rowCount: number;
+  columnCount: number;
+  /** `rows` was cut */
+  isTruncated: boolean;
+}
+
+/** GET /v1/workspaces/:id/files/preview?path=: a Word or Excel file rendered for reading. */
+export type FilePreviewData =
+  | { kind: 'document'; path: string; html: string }
+  | { kind: 'spreadsheet'; path: string; sheets: SpreadsheetPreviewSheet[] };
 
 /** One level of the folder browser used to choose a workspace's location. */
 export interface FolderListing {

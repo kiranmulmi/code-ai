@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CreatedEntry, FileEntryKind, FileSearchMode, WorkspaceFiles } from '@app/shared';
 import { ConfirmDeleteDialog } from '../../../components/ConfirmDeleteDialog';
 import { IconButton } from '../../../components/IconButton';
@@ -21,7 +21,9 @@ import { FileSearchResults } from './FileSearchResults';
 import { FileTree } from './FileTree';
 import { RowMenu } from '../../../components/RowMenu';
 import { EmptyState, SectionLabel, TabBar } from '../../../components/ui';
+import { onRunNews } from '../../chat/liveRuns';
 import { REVEAL_LABEL } from './revealLabel';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useFileSearch } from './useFileSearch';
 
 const MODES: { id: FileSearchMode; label: string; hint: string }[] = [
@@ -44,10 +46,13 @@ const MODE_ITEMS = MODES.map((item) => ({
 export function FilesPanel({
   workspaceId,
   files,
+  isShown,
   onOpenFile,
 }: {
   workspaceId: string;
   files: AsyncResource<WorkspaceFiles>;
+  /** the panel is open (not collapsed, or the drawer is out): only then it looks for changes */
+  isShown: boolean;
   /** Opens (or focuses) the file's editor tab; resolves once it shows. Never rejects. */
   onOpenFile: (path: string, line?: number, query?: string) => Promise<void>;
 }) {
@@ -68,6 +73,33 @@ export function FilesPanel({
     kind: FileEntryKind;
   } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  // The Refresh button spins only for a refresh the user asked for: the automatic ones below
+  // happen every few seconds and would make it flicker. Cleared when that load ends.
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const wasLoading = useRef(files.isLoading);
+  useEffect(() => {
+    if (wasLoading.current && !files.isLoading) setIsRefreshing(false);
+    wasLoading.current = files.isLoading;
+  }, [files.isLoading]);
+
+  const { reload: reloadFiles } = files;
+  // Changes made outside the app (a terminal, an editor, a background task) show up on their
+  // own. A search runs again only when the user comes back, not on the timer: a content
+  // search reads every file, too much to repeat every few seconds.
+  useAutoRefresh((reason) => {
+    reloadFiles();
+    if (reason === 'return' && isSearching) setRefreshKey((key) => key + 1);
+  }, isShown);
+  // The agent's changes reload the tree from the chat screen (run news); an open search
+  // follows them too, so its results don't list files that are gone or miss new ones.
+  useEffect(
+    () =>
+      onRunNews((news) => {
+        if (!isSearching || news.workspaceId !== workspaceId) return;
+        if (news.type === 'files' || news.type === 'end') setRefreshKey((key) => key + 1);
+      }),
+    [workspaceId, isSearching],
+  );
 
   /** Keeps the row's spinner until the tab shows; a matching line also gets the search text. */
   const open = async (filePath: string, line?: number) => {
@@ -142,6 +174,7 @@ export function FilesPanel({
     if (kind === 'file') void open(entry.path);
   };
   const refresh = () => {
+    setIsRefreshing(true);
     files.reload();
     setRefreshKey((key) => key + 1);
   };
@@ -159,11 +192,11 @@ export function FilesPanel({
               <>
                 <IconButton
                   onClick={refresh}
-                  disabled={files.isLoading}
+                  disabled={isRefreshing}
                   aria-label="Refresh"
                   title={files.data ? `Refresh · ${files.data.path}` : 'Refresh'}
                 >
-                  {files.isLoading ? <Spinner size={12} /> : <RefreshIcon />}
+                  {isRefreshing ? <Spinner size={12} /> : <RefreshIcon />}
                 </IconButton>
                 <div className="relative shrink-0">
                   <IconButton

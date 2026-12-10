@@ -46,7 +46,8 @@ export function HistoryPanel({ workspaceId }: { workspaceId: string }) {
   useEffect(
     () =>
       onRunNews((news) => {
-        if (news.type === 'chat') return;
+        // File changes mid-run keep no versions; the run's end still reloads the list.
+        if (news.type === 'chat' || news.type === 'files') return;
         if (news.type === 'app_settings' || news.workspaceId === workspaceId) reload();
       }),
     [workspaceId, reload],

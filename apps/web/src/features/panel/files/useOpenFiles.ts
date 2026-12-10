@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { FileContent } from '@app/shared';
+import { filePreviewKind, type FileContent, type FilePreviewKind } from '@app/shared';
 import { fetchFileContent, saveFile as writeFile } from './api';
 
 /** A file open in its own editor tab. */
 export interface OpenFile {
   path: string;
-  /** the file as last read or saved (the editor keeps its own draft) */
+  /**
+   * the file as last read or saved (the editor keeps its own draft); for a preview tab only a
+   * placeholder with no content, since the preview loads the file itself
+   */
   file: FileContent;
+  /** set for files shown read-only (images, PDFs, Word, Excel), null for the text editor */
+  previewKind: FilePreviewKind | null;
+  /** goes up whenever a preview tab should load its file again (reload, the agent changed it) */
+  revision: number;
   /** 1-based line to jump to */
   line?: number;
   /** text to select and put in the editor's search box */
@@ -26,6 +33,8 @@ export interface OpenFiles {
   saveFile: (path: string, content: string, baseVersion?: string) => Promise<FileContent>;
   /** The file as it is on disk now. */
   reloadFile: (path: string) => Promise<FileContent>;
+  /** Makes every open preview tab load its file again (the agent may have changed it). */
+  refreshPreviews: () => void;
 }
 
 /**
@@ -57,13 +66,18 @@ export function useOpenFiles(workspaceId: string): OpenFiles {
         setFiles(bump);
         return;
       }
-      const file = await fetchFileContent(workspaceId, path);
+      // A preview tab loads the file itself: it must not be read as text here.
+      const previewKind = filePreviewKind(path);
+      const file = previewKind ? placeholder(path) : await fetchFileContent(workspaceId, path);
       if (workspace.current !== workspaceId) return;
       // Opened twice quickly: the second fetch only moves the first tab's cursor.
       setFiles((list) =>
         list.some((open) => open.path === path)
           ? bump(list)
-          : [...list, { path, file, line, query, isDirty: false, openSeq: 1 }],
+          : [
+              ...list,
+              { path, file, previewKind, revision: 0, line, query, isDirty: false, openSeq: 1 },
+            ],
       );
     },
     [workspaceId],
@@ -98,6 +112,14 @@ export function useOpenFiles(workspaceId: string): OpenFiles {
 
   const reloadFile = useCallback(
     async (path: string) => {
+      if (filePreviewKind(path)) {
+        setFiles((list) =>
+          list.map((open) =>
+            open.path === path ? { ...open, revision: open.revision + 1 } : open,
+          ),
+        );
+        return placeholder(path);
+      }
       const fresh = await fetchFileContent(workspaceId, path);
       if (workspace.current === workspaceId) {
         setFiles((list) =>
@@ -111,5 +133,18 @@ export function useOpenFiles(workspaceId: string): OpenFiles {
     [workspaceId],
   );
 
-  return { files, openFile, closeFile, setDirty, saveFile, reloadFile };
+  const refreshPreviews = useCallback(() => {
+    setFiles((list) =>
+      list.some((open) => open.previewKind)
+        ? list.map((open) => (open.previewKind ? { ...open, revision: open.revision + 1 } : open))
+        : list,
+    );
+  }, []);
+
+  return { files, openFile, closeFile, setDirty, saveFile, reloadFile, refreshPreviews };
+}
+
+/** The stand-in `file` of a preview tab, which has no text. */
+function placeholder(path: string): FileContent {
+  return { path, content: '', version: '' };
 }

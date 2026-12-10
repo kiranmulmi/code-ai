@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type { FileContent } from '@app/shared';
+import { Markdown } from '../../../components/Markdown';
 import { Spinner } from '../../../components/Spinner';
 import { ApiError, errorMessage } from '../../../lib/api';
-import { CheckIcon, WrapIcon } from '../../../lib/icons';
+import { CheckIcon, EditIcon, EyeIcon, WrapIcon } from '../../../lib/icons';
 import { readPref, writePref } from '../../../lib/storage';
 import type { OpenFile } from './useOpenFiles';
 
@@ -13,6 +14,9 @@ const CodeEditor = lazy(() =>
 
 // The same preference the file preview used, so the choice carries over.
 const WRAP_KEY = 'agent.previewWrap';
+
+// Files that get a rendered preview next to the editor.
+const MARKDOWN_FILE = /\.(md|markdown|mdx)$/i;
 
 const TOOL =
   'inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors';
@@ -53,6 +57,11 @@ export function FileEditorTab({
   const [isSaved, setIsSaved] = useState(false);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [isWrapped, setIsWrapped] = useState(() => readPref(WRAP_KEY) === 'true');
+  // Markdown files open rendered; the toolbar switches to the source. The editor stays mounted
+  // (hidden) while previewing, so ⌘S still saves.
+  const [isPreview, setIsPreview] = useState(() => MARKDOWN_FILE.test(openFile.file.path));
+  const isMarkdown = MARKDOWN_FILE.test(file.path);
+  const isPreviewing = isMarkdown && isPreview;
   const isDirty = draft !== file.content;
 
   useEffect(() => {
@@ -154,15 +163,37 @@ export function FileEditorTab({
             {isSaving ? 'Saving…' : isDirty ? 'Unsaved' : 'Saved'}
           </span>
         )}
-        <button
-          type="button"
-          onClick={toggleWrap}
-          aria-pressed={isWrapped}
-          title={isWrapped ? 'Show long lines on one line' : 'Wrap long lines'}
-          className={`${TOOL} ${isWrapped ? 'bg-accent-soft text-accent-2' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`}
-        >
-          <WrapIcon /> Wrap
-        </button>
+        {isMarkdown && (
+          <button
+            type="button"
+            onClick={() => setIsPreview((preview) => !preview)}
+            aria-pressed={isPreviewing}
+            title={isPreviewing ? 'Edit the Markdown source' : 'Preview the Markdown'}
+            className={`${TOOL} ${isPreviewing ? 'bg-accent-soft text-accent-2' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`}
+          >
+            {isPreviewing ? (
+              <>
+                <EditIcon size={13} /> Edit
+              </>
+            ) : (
+              <>
+                <EyeIcon size={13} /> Preview
+              </>
+            )}
+          </button>
+        )}
+        {/* Wrapping only means something in the editor. */}
+        {!isPreviewing && (
+          <button
+            type="button"
+            onClick={toggleWrap}
+            aria-pressed={isWrapped}
+            title={isWrapped ? 'Show long lines on one line' : 'Wrap long lines'}
+            className={`${TOOL} ${isWrapped ? 'bg-accent-soft text-accent-2' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`}
+          >
+            <WrapIcon /> Wrap
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void reload()}
@@ -208,7 +239,16 @@ export function FileEditorTab({
           )}
         </div>
       )}
-      <div className="min-h-0 flex-1">
+      {/* The draft, so unsaved edits show too. */}
+      {isPreviewing && (
+        <div className="min-h-0 flex-1 overflow-auto bg-surface">
+          <div className="mx-auto max-w-3xl px-6 py-5">
+            <Markdown text={draft} />
+          </div>
+        </div>
+      )}
+      {/* Hidden, not unmounted, while previewing, so the cursor and undo history survive. */}
+      <div className={`min-h-0 flex-1 ${isPreviewing ? 'hidden' : ''}`}>
         <Suspense
           fallback={
             <div className="flex items-center gap-2 px-4 py-3 text-[12.5px] text-ink-3">

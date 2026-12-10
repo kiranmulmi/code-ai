@@ -11,6 +11,7 @@ import {
   type ConversationAction,
   type ConversationState,
 } from './conversation';
+import { watchFileChanges } from './fileChanges';
 
 /** A message sent while the agent works, shown until the agent reads it. */
 export type QueuedMessage = {
@@ -41,11 +42,13 @@ export type RunHandlers = {
 
 /**
  * For every screen: a run's chat became known, the agent changed an app setting (`section`
- * null: one it couldn't tell, so refresh them all), or a run ended.
+ * null: one it couldn't tell, so refresh them all), the agent may have changed the workspace's
+ * files (mid-run, a few times a second at most), or a run ended.
  */
 export type RunNews =
   | { type: 'chat'; workspaceId: string; chat: ChatSummary }
   | { type: 'app_settings'; workspaceId: string; section: AppSection | null }
+  | { type: 'files'; workspaceId: string }
   | { type: 'end'; workspaceId: string; chatId: string | null };
 
 type Entry = {
@@ -184,6 +187,10 @@ async function stream(key: number, entry: Entry, request: RunRequest): Promise<v
     announceAppChange(section);
     tellNews({ type: 'app_settings', workspaceId: entry.view.workspaceId, section });
   });
+  // The agent wrote, moved or deleted files, or ran a command: the Files panel shows it now.
+  const fileChanges = watchFileChanges(() =>
+    tellNews({ type: 'files', workspaceId: entry.view.workspaceId }),
+  );
 
   try {
     const body = await startRun(request, new AbortController().signal);
@@ -209,6 +216,7 @@ async function stream(key: number, entry: Entry, request: RunRequest): Promise<v
         updateQueue(key, (queued) => queued.filter((message) => message.id !== event.id));
       }
       followAppChanges(event);
+      fileChanges.follow(event);
       dispatch({ type: 'event', event, at: Date.now() });
     }
     flush();
@@ -217,6 +225,7 @@ async function stream(key: number, entry: Entry, request: RunRequest): Promise<v
     dispatch({ type: 'fail', message: errorMessage(cause) });
   } finally {
     if (frame) cancelAnimationFrame(frame);
+    fileChanges.stop();
     dispatch({ type: 'finish', at: Date.now() });
     const { view, handlers } = entry;
     const unread = view.queued.map((message) => message.text);

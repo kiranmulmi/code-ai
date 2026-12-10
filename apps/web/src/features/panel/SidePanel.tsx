@@ -42,6 +42,7 @@ export function SidePanel({
   width,
   isDrawerOpen,
   isCollapsed,
+  isShown,
   isBusy,
   onCloseDrawer,
   onHide,
@@ -56,6 +57,8 @@ export function SidePanel({
   width: ReturnType<typeof usePanelWidth>;
   isDrawerOpen: boolean;
   isCollapsed: boolean;
+  /** the panel is on screen (the column on wide screens, the drawer on small ones) */
+  isShown: boolean;
   /** the agent is working in this workspace */
   isBusy: boolean;
   onCloseDrawer: () => void;
@@ -144,7 +147,12 @@ export function SidePanel({
           className="min-h-0 flex-1 animate-fade-in overflow-y-auto lg:min-w-[var(--panel-w)]"
         >
           {tab === 'files' && (
-            <FilesPanel workspaceId={workspaceId} files={files} onOpenFile={onOpenFile} />
+            <FilesPanel
+              workspaceId={workspaceId}
+              files={files}
+              isShown={isShown}
+              onOpenFile={onOpenFile}
+            />
           )}
           {tab === 'tasks' && <TasksPanel workspaceId={workspaceId} running={running} />}
         </div>

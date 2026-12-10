@@ -14,9 +14,11 @@ import {
   FILES_PANEL,
   GUARDRAILS,
   LIMITS,
+  filePreviewKind,
   type CreatedEntry,
   type FileContent,
   type FileCreate,
+  type FilePreviewData,
   type FileRename,
   type FileWrite,
   type FileSearchMode,
@@ -32,6 +34,7 @@ import {
   ValidationError,
 } from '../../lib/errors.js';
 import { runGit } from '../git/run-git.js';
+import { contentTypeOf, documentPreview, spreadsheetPreview } from './preview.js';
 import { revealInFileManager } from './reveal.js';
 import type { WorkspacesService } from '../workspaces/workspaces.service.js';
 
@@ -165,6 +168,30 @@ async function folderChildren(
   };
 }
 
+/** A file the route sends as it is. */
+export interface RawFile {
+  /** the real path on disk, inside the workspace */
+  target: string;
+  size: number;
+  contentType: string;
+}
+
+/** An existing file inside the workspace, small enough to send for a preview. */
+async function previewTarget(
+  workspaces: Pick<WorkspacesService, 'require'>,
+  workspaceId: string,
+  requested: string,
+): Promise<{ target: string; size: number }> {
+  const { path } = await workspaces.require(workspaceId);
+  const target = await resolve(path, requested);
+  const stat = await fs.stat(target).catch(() => null);
+  if (!stat?.isFile()) throw new NotFoundError('File not found.');
+  if (stat.size > LIMITS.fileRawBytes) {
+    throw new PayloadTooLargeError('File is too large to preview.');
+  }
+  return { target, size: stat.size };
+}
+
 export function createFilesService(workspaces: Pick<WorkspacesService, 'require'>) {
   return {
     /** The workspace folder and its top level; deeper folders come from `children`. */
@@ -214,6 +241,28 @@ export function createFilesService(workspaces: Pick<WorkspacesService, 'require'
       }
       const content = await fs.readFile(target, 'utf8');
       return { path: requested, content, version: versionOf(content) };
+    },
+
+    /**
+     * A file to send as it is (an image or PDF shown in a preview tab): where it is on disk, its
+     * size and the content type to send it with. The route streams it.
+     */
+    async raw(workspaceId: string, requested: string): Promise<RawFile> {
+      const { target, size } = await previewTarget(workspaces, workspaceId, requested);
+      return { target, size, contentType: contentTypeOf(target) };
+    },
+
+    /** A Word document as HTML, or an Excel workbook's sheets as text, to show read-only. */
+    async preview(workspaceId: string, requested: string): Promise<FilePreviewData> {
+      const kind = filePreviewKind(requested);
+      if (kind !== 'document' && kind !== 'spreadsheet') {
+        throw new ValidationError(`${requested} isn't a Word document or an Excel workbook.`);
+      }
+      const { target } = await previewTarget(workspaces, workspaceId, requested);
+      const bytes = await fs.readFile(target);
+      return kind === 'document'
+        ? documentPreview(requested, bytes)
+        : spreadsheetPreview(requested, bytes);
     },
 
     /**

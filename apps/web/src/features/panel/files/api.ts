@@ -2,6 +2,7 @@ import type {
   CreatedEntry,
   FileContent,
   FileCreate,
+  FilePreviewData,
   FileRename,
   FileReveal,
   FileSearchMode,
@@ -10,7 +11,7 @@ import type {
   FolderChildren,
   WorkspaceFiles,
 } from '@app/shared';
-import { buildQuery, jsonBody, request } from '../../../lib/api';
+import { buildQuery, jsonBody, request, requestBlob } from '../../../lib/api';
 
 const path = (workspaceId: string) => `/workspaces/${encodeURIComponent(workspaceId)}/files`;
 
@@ -33,6 +34,16 @@ export function fetchFolder(
 /** Throws an `ApiError` with status 413 when the file is too big to preview. */
 export function fetchFileContent(workspaceId: string, filePath: string): Promise<FileContent> {
   return request<FileContent>(`${path(workspaceId)}/content${buildQuery({ path: filePath })}`);
+}
+
+/** The file's bytes (an image or PDF to preview); a 413 `ApiError` when it is too big. */
+export function fetchFileRaw(workspaceId: string, filePath: string): Promise<Blob> {
+  return requestBlob(`${path(workspaceId)}/raw${buildQuery({ path: filePath })}`);
+}
+
+/** A Word document as HTML or a workbook's sheets as rows, for a read-only preview. */
+export function fetchFilePreview(workspaceId: string, filePath: string): Promise<FilePreviewData> {
+  return request<FilePreviewData>(`${path(workspaceId)}/preview${buildQuery({ path: filePath })}`);
 }
 
 export function searchFiles(

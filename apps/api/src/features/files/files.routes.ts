@@ -1,3 +1,5 @@
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { Router } from 'express';
 import {
   fileContentQuerySchema,
@@ -48,6 +50,41 @@ export function filesRouter(files: FilesService): Router {
     asyncHandler(async (req, res) => {
       const { path } = parse(fileContentQuerySchema, req.query);
       res.json({ data: await files.read(param(req, 'workspaceId'), path) });
+    }),
+  );
+
+  /**
+   * A file's bytes (an image or PDF for a read-only preview tab). Never cached, never sniffed
+   * as another type; an SVG is sandboxed so any script in it can't run.
+   */
+  router.get(
+    '/workspaces/:workspaceId/files/raw',
+    asyncHandler(async (req, res) => {
+      const { path } = parse(fileContentQuerySchema, req.query);
+      const { target, size, contentType } = await files.raw(param(req, 'workspaceId'), path);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Length', String(size));
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (contentType === 'image/svg+xml') {
+        res.setHeader(
+          'Content-Security-Policy',
+          "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        );
+      }
+      await pipeline(createReadStream(target), res).catch((error: unknown) => {
+        // The tab was closed (or reloaded) before the file was sent: nothing went wrong.
+        if ((error as { code?: string }).code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+      });
+    }),
+  );
+
+  /** A Word document as HTML, or an Excel workbook's sheets, for a read-only preview tab. */
+  router.get(
+    '/workspaces/:workspaceId/files/preview',
+    asyncHandler(async (req, res) => {
+      const { path } = parse(fileContentQuerySchema, req.query);
+      res.json({ data: await files.preview(param(req, 'workspaceId'), path) });
     }),
   );
 

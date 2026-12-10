@@ -9,6 +9,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { AsyncResource } from '../../lib/useAsync';
 import { useStoredState } from '../../lib/useStoredState';
 import { FileEditorTab } from '../panel/files/FileEditorTab';
+import { FilePreviewTab } from '../panel/files/FilePreviewTab';
 import { useFiles } from '../panel/files/useFiles';
 import { useOpenFiles, type OpenFile, type OpenFiles } from '../panel/files/useOpenFiles';
 import { useMemories } from '../panel/memory/useMemories';
@@ -212,6 +213,11 @@ export function ChatScreen({
           upsertChat({ ...news.chat, isRunning: true });
           return;
         }
+        // A file the agent changed mid-run: only the Files panel has something new to show.
+        if (news.type === 'files') {
+          reloadFiles();
+          return;
+        }
         reloadChats();
         reloadMemories();
         reloadFiles();
@@ -297,6 +303,17 @@ export function ChatScreen({
   // Files opened from the Files panel, as editor tabs after the chat and the pages. Not remembered across
   // reloads: a tab's unsaved draft couldn't come back anyway.
   const openFiles = useOpenFiles(workspaceId);
+  // The agent may rewrite an open image, PDF, Word or Excel file: its preview loads again. (Text
+  // tabs aren't reloaded behind the user's back; their editor offers a reload.)
+  const { refreshPreviews } = openFiles;
+  useEffect(
+    () =>
+      onRunNews((news) => {
+        if (news.type === 'app_settings' || news.type === 'chat') return;
+        if (news.workspaceId === workspaceId) refreshPreviews();
+      }),
+    [workspaceId, refreshPreviews],
+  );
   // The open files and pages belong to the workspace (the hook empties its file list itself).
   useEffect(() => {
     setSelected(CHAT);
@@ -645,7 +662,17 @@ export function ChatScreen({
                     hidden={!isShown}
                     className={`min-h-0 flex-1 overflow-hidden bg-surface ${isShown ? 'flex flex-col' : 'hidden'}`}
                   >
-                    <OpenFileTab open={open} isActive={isShown} openFiles={openFiles} />
+                    {open.previewKind ? (
+                      <FilePreviewTab
+                        workspaceId={workspaceId}
+                        path={open.path}
+                        kind={open.previewKind}
+                        isActive={isShown}
+                        revision={open.revision}
+                      />
+                    ) : (
+                      <OpenFileTab open={open} isActive={isShown} openFiles={openFiles} />
+                    )}
                   </div>
                 );
               })}
@@ -748,6 +775,7 @@ export function ChatScreen({
               width={panelWidth}
               isDrawerOpen={isPanelDrawerOpen}
               isCollapsed={isPanelCollapsed}
+              isShown={isPanelShown}
               isBusy={isWorkspaceBusy}
               onCloseDrawer={() => setIsPanelDrawerOpen(false)}
               onHide={togglePanel}
