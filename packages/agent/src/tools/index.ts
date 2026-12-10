@@ -28,6 +28,7 @@ import { postNote, readNotes } from './notes.js';
 import { PLUGIN_BUILD_TOOLS, listToolPlugins, saveToolPlugin, testToolPlugin } from './plugins.js';
 import { APP_SETTINGS_TOOLS } from './app-settings.js';
 import { BUILT_IN_SPECIALISTS, type Specialist } from '../team/specialists.js';
+import { asksTheUser } from '../mcp/tools.js';
 
 const TOOLS: readonly AnyTool[] = [
   createPlan,
@@ -117,6 +118,8 @@ export interface Toolset {
   deferred: ReadonlySet<string>;
   /** Tools in a group the workspace turned off: they refuse to run. */
   disabled: ReadonlySet<string>;
+  /** Unattended runs: tools that ask the human (ask_user, MCP ones), refused if called. */
+  refused: ReadonlySet<string>;
   /** One line per usable tool, for the planner prompt. */
   summary: string;
   /** One line per MCP tool, for the system prompt; empty when there are none. */
@@ -155,7 +158,13 @@ export function buildToolset(
     specialists = BUILT_IN_SPECIALISTS,
     plugins = false,
     appControl = false,
+    unattended = false,
   }: {
+    /**
+     * nobody is present (a scheduled run): ask_user isn't sent (only if the chat already called
+     * it), MCP tools that ask the human (`asksTheUser`) aren't listed, and both are `refused`
+     */
+    unattended?: boolean;
     /** offer delegate_task (the main agent, with sub-agents on) */
     subagents?: boolean;
     /** offer post_note / read_notes (the main agent and its sub-agents, with sub-agents on) */
@@ -195,13 +204,19 @@ export function buildToolset(
     const group = GROUP_OF[t.name];
     return group !== undefined && disabledGroups.includes(group);
   };
+  // Unattended: tools that would wait on a human. Kept in byName so a call gets a clear refusal.
+  const refused = new Set(
+    unattended ? [askUser.name, ...mcp.filter((t) => asksTheUser(t.name)).map((t) => t.name)] : [],
+  );
+  const loadable = mcp.filter((t) => !refused.has(t.name));
   const onDemand = new Set([
     ...ATTACHMENT_TOOLS,
     ...SKILL_TOOLS,
     ...PLUGIN_BUILD_TOOLS,
     ...mcp.map((t) => t.name),
+    ...refused,
   ]);
-  const usable = tools.filter((t) => !isOff(t));
+  const usable = tools.filter((t) => !isOff(t) && !refused.has(t.name));
   const line = (t: AnyTool) => `- ${t.name}: ${firstSentence(t)}`;
   return {
     byName: new Map(tools.map((t) => [t.name, t])),
@@ -210,9 +225,10 @@ export function buildToolset(
       tools
         .filter((t) => active.has(t.name) || (!onDemand.has(t.name) && !isOff(t)))
         .map((t) => t.definition),
-    deferred: new Set(mcp.map((t) => t.name)),
+    deferred: new Set(loadable.map((t) => t.name)),
     disabled: new Set(tools.filter(isOff).map((t) => t.name)),
+    refused,
     summary: usable.map(line).join('\n'),
-    deferredSummary: mcp.map(line).join('\n'),
+    deferredSummary: loadable.map(line).join('\n'),
   };
 }

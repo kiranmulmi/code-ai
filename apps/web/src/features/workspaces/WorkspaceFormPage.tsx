@@ -758,8 +758,8 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
                           Delete this workspace
                         </h2>
                         <p className="mt-0.5 text-[12px] leading-snug text-ink-3">
-                          Removes its chats, memories and instructions. The other files in its
-                          folder stay where they are.
+                          Removes it from the app. Its chats, memories and instructions stay in its
+                          folder, so you can add it again later.
                         </p>
                       </div>
                       <Button
@@ -875,13 +875,13 @@ export function WorkspaceFormPage({ embed }: { embed?: EmbedOptions } = {}) {
           title="Delete this workspace?"
           message={
             <>
-              All chats, memories and instructions of{' '}
-              <strong className="text-ink">{loaded?.name}</strong> are deleted (its{' '}
+              <strong className="text-ink">{loaded?.name}</strong> is removed from the app. Its
+              chats, memories and instructions stay in{' '}
               <code className="font-mono text-[12px]">
                 .code-ai/{workspaceSlug(loaded?.name ?? '')}
               </code>{' '}
-              folder). Its other files, and other workspaces using the folder, stay in{' '}
-              <code className="font-mono text-[12px]">{loaded?.path}</code>.
+              inside <code className="font-mono text-[12px]">{loaded?.path}</code>; add a workspace
+              with the same name on that folder to get them back.
             </>
           }
           busy={isDeleting}

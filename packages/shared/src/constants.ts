@@ -405,6 +405,27 @@ export const NOTE_LIMITS = {
   bodyChars: 100_000,
 } as const;
 
+/**
+ * A workspace's scheduled tasks (schedules.json in its data folder): instructions the API sends
+ * to the agent at set times, with nobody present.
+ */
+export const SCHEDULE_LIMITS = {
+  /** scheduled tasks one workspace can have */
+  count: 100,
+  titleChars: 120,
+  instructionChars: 8000,
+  /** times one daily schedule can list */
+  timesPerDay: 24,
+  /** the shortest gap of an interval schedule */
+  minIntervalMinutes: 5,
+  /** the longest gap of an interval schedule (a week) */
+  maxIntervalMinutes: 10_080,
+  /** how often the scheduler looks for due tasks */
+  checkEveryMs: 30_000,
+  /** past runs kept per task, newest first */
+  runHistory: 20,
+} as const;
+
 /** Tool plugins (plugins/<name>/ in the app's data folder), made in the Tools tab. */
 export const PLUGIN_LIMITS = {
   /** also the MCP server name, which can be at most 32 */

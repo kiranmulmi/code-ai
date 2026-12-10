@@ -39,6 +39,9 @@ import { notesRouter } from './features/notes/notes.routes.js';
 import { pluginsRouter } from './features/plugins/plugins.routes.js';
 import { createPluginsService } from './features/plugins/plugins.service.js';
 import { createNotesService } from './features/notes/notes.service.js';
+import { createScheduler } from './features/schedules/scheduler.js';
+import { schedulesRouter } from './features/schedules/schedules.routes.js';
+import { createSchedulesService } from './features/schedules/schedules.service.js';
 import { versionsRouter } from './features/versions/versions.routes.js';
 import { createVersionsService } from './features/versions/versions.service.js';
 import { SKILL_UPLOAD_BODY_LIMIT, createSkillsService } from './features/skills/skills.service.js';
@@ -71,6 +74,7 @@ export function createApp(context: AppContext) {
   const skills = createSkillsService(context, workspaces);
   const runs = createRunsService(context, workspaces, chats, models, attachments, skills);
   const terminals = createTerminalService(workspaces);
+  const scheduler = createScheduler(context, { workspaces, models });
 
   const app = express();
   app.disable('x-powered-by');
@@ -130,6 +134,7 @@ export function createApp(context: AppContext) {
   v1.use(skillsRouter(skills));
   v1.use(agentsRouter(createAgentsService(context, workspaces)));
   v1.use(notesRouter(createNotesService(context, workspaces)));
+  v1.use(schedulesRouter(createSchedulesService(context, workspaces, scheduler)));
   v1.use(versionsRouter(createVersionsService(context, workspaces)));
   v1.use(voiceRouter(createVoiceService(context, workspaces)));
   v1.use(mcpRouter(createMcpService(context, workspaces)));
@@ -162,5 +167,7 @@ export function createApp(context: AppContext) {
   return Object.assign(app, {
     handleUpgrade: terminalSocket.handleUpgrade,
     closeTerminals: terminals.closeAll,
+    /** Runs scheduled tasks at their times; index.ts starts it after listening. */
+    scheduler,
   });
 }

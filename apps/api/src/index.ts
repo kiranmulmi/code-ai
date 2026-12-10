@@ -52,6 +52,7 @@ async function start(): Promise<void> {
     if (!hasModels) {
       logger.warn('No models yet: add one in the app under Settings → Models before chatting.');
     }
+    app.scheduler.start();
   });
 
   // The integrated terminal's WebSocket; anything else upgrading is refused.
@@ -61,6 +62,7 @@ async function start(): Promise<void> {
 
   // Stop the MCP servers, background tasks and terminals this app started before exiting.
   const shutdown = () => {
+    app.scheduler.stop();
     app.closeTerminals();
     server.close();
     void Promise.allSettled([mcp.close(), tasks.close()]).then(() => process.exit(0));

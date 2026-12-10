@@ -39,6 +39,7 @@ export {
   parseAgentFile,
 } from './workspace-agents.js';
 export { WorkspaceNotes } from './workspace-notes.js';
+export { WorkspaceSchedules, type ScheduledTaskPatch } from './workspace-schedules.js';
 export {
   runInChat,
   titleFrom,

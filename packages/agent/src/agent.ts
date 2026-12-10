@@ -165,6 +165,12 @@ export interface AgentRunOptions {
   /** the context window when `model` doesn't give one (tests); else DEFAULT_CONTEXT_WINDOW */
   contextWindow?: number;
   logger?: AgentLogger;
+  /**
+   * nobody is present (a scheduled task): ask_user isn't sent and `askUser` is ignored, MCP
+   * tools that ask the human are left out and refused, and the system prompt says to finish
+   * on its own. Sub-agents inherit it. Pass an `approve` that never waits on a human.
+   */
+  unattended?: boolean;
 }
 
 /**
@@ -413,8 +419,9 @@ export function createAgent(options: AgentOptions): Agent {
   const approve = options.approve ?? createApprover(config.approval, options.ask);
   // ask_user: sub-agents working at the same time take turns asking, since the user answers one
   // question at a time. A sub-agent is given its parent's queue, so it doesn't add its own.
+  const unattended = options.unattended === true;
   const askUser = ((ask: AskUserFn | undefined): AskUserFn | null => {
-    if (!ask) return null;
+    if (!ask || unattended) return null;
     if (isSubagent) return ask;
     const queue = oneAtATime();
     return (question) => queue(() => ask(question));
@@ -439,6 +446,7 @@ export function createAgent(options: AgentOptions): Agent {
     specialists,
     plugins: options.plugins !== undefined,
     appControl: options.appControl !== undefined,
+    unattended,
   });
   const teamSection = canDelegate ? ('lead' as const) : specialist;
   const plannerPrompt = buildPlannerPrompt(toolset.summary);
@@ -485,6 +493,7 @@ export function createAgent(options: AgentOptions): Agent {
       isSubagent,
       team: teamSection,
       maxParallelSubagents: config.maxParallelSubagents,
+      unattended,
     },
   );
   let systemPrompt = systemSections.map((section) => section.text).join('');
@@ -636,6 +645,11 @@ export function createAgent(options: AgentOptions): Agent {
     if (toolset.disabled.has(name)) {
       return toolError(
         `This workspace has turned off the tools ${name} belongs to (in its settings). Do the task without it, or tell the user it's off.`,
+      );
+    }
+    if (toolset.refused.has(name)) {
+      return toolError(
+        `${name} isn't available: this is a scheduled task running automatically and nobody is present to answer. Don't ask the user anything; continue with your best judgment and state your assumptions in your final answer.`,
       );
     }
     // Called without loading it first (it knew the name): it's loaded from here on.
@@ -794,6 +808,7 @@ export function createAgent(options: AgentOptions): Agent {
         team: teamSection,
         maxParallelSubagents: config.maxParallelSubagents,
         overview,
+        unattended,
       },
     );
     systemPrompt = systemSections.map((section) => section.text).join('');

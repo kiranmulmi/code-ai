@@ -28,11 +28,13 @@ function guidance(
     hasPlanningStep,
     hasAttachments,
     hasAppControl,
+    unattended,
   }: {
     hasSkills: boolean;
     hasPlanningStep: boolean;
     hasAttachments: boolean;
     hasAppControl: boolean;
+    unattended: boolean;
   },
 ): string[] {
   const on = (group: ToolGroup) => !off.has(group);
@@ -48,7 +50,9 @@ function guidance(
     on('web')
       ? `- Anything that may have changed since your training (news, who holds an office, prices, versions, company structures, recent events): search the web with web_search before answering, even if you think you know. Your training data is out of date for these. Base the answer on what the sources say, and cite the links you used as Markdown links.`
       : null,
-    `- An ambiguous request where a wrong guess would waste real work, or a decision only the user can make (which option, name or version to use, whether to go ahead with a change): ask with ask_user, giving the likely answers as options, instead of guessing or ending your reply with a question. Don't ask what your tools can find out.`,
+    unattended
+      ? `- An ambiguous request, or a decision the user would normally make: nobody can answer, so pick the most reasonable option, say briefly what you assumed, and carry on.`
+      : `- An ambiguous request where a wrong guess would waste real work, or a decision only the user can make (which option, name or version to use, whether to go ahead with a change): ask with ask_user, giving the likely answers as options, instead of guessing or ending your reply with a question. Don't ask what your tools can find out.`,
     `- Every turn resends the whole conversation, so make each one count: when several tool calls don't depend on each other's results (reading a few files, several searches), make them all in the same turn.`,
   ];
   // Approvals and the `reason` argument concern every tool that asks first, not only files.
@@ -142,8 +146,11 @@ export function basePrompt(
     hasPlanningStep = true,
     hasAttachments = true,
     hasAppControl = true,
+    unattended = false,
   }: {
     hasSkills?: boolean;
+    /** nobody is present (a scheduled task): the guidance doesn't point at ask_user */
+    unattended?: boolean;
     /** the app lets the agent read and change its settings (read_app_settings / change_app_settings) */
     hasAppControl?: boolean;
     /** the chat has attached files: the guidance on reading them is included */
@@ -154,7 +161,13 @@ export function basePrompt(
 ): string {
   return [
     INTRO,
-    ...guidance(new Set(off), { hasSkills, hasPlanningStep, hasAttachments, hasAppControl }),
+    ...guidance(new Set(off), {
+      hasSkills,
+      hasPlanningStep,
+      hasAttachments,
+      hasAppControl,
+      unattended,
+    }),
   ].join('\n\n');
 }
 
@@ -167,6 +180,10 @@ export function renderSkills(skills: readonly Pick<Skill, 'name' | 'description'
     .map((skill) => `- ${skill.name}: ${skill.description.replace(/\s+/g, ' ')}`)
     .join('\n');
 }
+
+/** For an unattended run (a scheduled task): nobody is there to answer. */
+export const UNATTENDED_NOTE = `Scheduled task:
+This is a scheduled task running automatically: nobody is watching or able to answer. Never ask the user anything or wait for input; don't end with a question. Make reasonable assumptions, state them briefly, and finish the work. If something truly can't be done without the user, stop and explain what is needed in your final answer.`;
 
 /** For a sub-agent (delegate_task): who reads its answer, and what it should contain. */
 export const SUBAGENT_ROLE = `Sub-agent:
@@ -223,7 +240,10 @@ export function systemPromptSections(
     team = null,
     maxParallelSubagents = AGENT_SETTING_DEFAULTS.maxParallelSubagents,
     overview = '',
+    unattended = false,
   }: {
+    /** nobody is present (a scheduled task): adds the "Scheduled task" section */
+    unattended?: boolean;
     hasPlanningStep?: boolean;
     hasAttachments?: boolean;
     /** the app settings tools are offered: their guidance is included */
@@ -248,10 +268,12 @@ export function systemPromptSections(
     hasPlanningStep,
     hasAttachments,
     hasAppControl,
+    unattended,
   });
   const sections: PromptSection[] = [
     { label: 'Agent instructions', text: folder ? `${base}\n\nWorkspace folder: ${folder}` : base },
   ];
+  if (unattended) sections.push({ label: 'Scheduled task', text: `\n\n${UNATTENDED_NOTE}` });
   if (isSubagent) sections.push({ label: 'Sub-agent role', text: `\n\n${SUBAGENT_ROLE}` });
   if (team === 'lead')
     sections.push({ label: 'Team lead', text: `\n\n${teamLead(maxParallelSubagents)}` });

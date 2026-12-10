@@ -37,6 +37,7 @@ import { WorkspaceAttachments } from './attachments.js';
 import { WorkspaceSkills } from './workspace-skills.js';
 import { WorkspaceAgents } from './workspace-agents.js';
 import { WorkspaceNotes } from './workspace-notes.js';
+import { WorkspaceSchedules } from './workspace-schedules.js';
 import { McpServerStore } from './mcp-servers.js';
 import { PluginStore } from './plugins.js';
 import { McpTrust } from './mcp-trust.js';
@@ -284,14 +285,14 @@ export class Store {
   }
 
   /**
-   * Deletes the workspace's chats, memory and settings (its .code-ai/<workspace> folder).
-   * Its other files, and other workspaces' data in the folder, stay.
+   * Removes the workspace from the app's list only: its chats, memory and settings in
+   * .code-ai/<workspace>/ stay on disk, and a workspace added again on that folder with the
+   * same name picks them back up (see #assertCanUseFolder).
    */
   async deleteWorkspace(id: string): Promise<boolean> {
     const row = await this.#workspaces.get(id);
     if (!row) return false;
     const data = new WorkspaceData(row.path, row.name);
-    await data.remove();
     await this.#mcpTrust.forget(data.dir);
     return this.#workspaces.remove(id);
   }
@@ -478,6 +479,11 @@ export class Store {
   /** One workspace's notes (the Notes tab): notes.json in its data folder. */
   notes(workspace: Pick<Workspace, 'path' | 'name'>): WorkspaceNotes {
     return new WorkspaceNotes(workspace.path, workspace.name);
+  }
+
+  /** One workspace's scheduled tasks: schedules.json in its data folder. */
+  schedules(workspace: Pick<Workspace, 'path' | 'name'>): WorkspaceSchedules {
+    return new WorkspaceSchedules(workspace.path, workspace.name);
   }
 
   /**

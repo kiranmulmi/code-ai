@@ -29,7 +29,13 @@ export function isCustomizePage(page: PageTab): page is CustomizeSection {
 }
 
 export function isViewPage(page: PageTab): page is ViewTab {
-  return page === 'tree' || page === 'terminal' || page === 'git' || page === 'notes';
+  return (
+    page === 'tree' ||
+    page === 'terminal' ||
+    page === 'git' ||
+    page === 'notes' ||
+    page === 'schedules'
+  );
 }
 
 /** The same names and icons as the sidebar rows that open them (ViewNav, CustomizeNav, ChatSidebar). */
@@ -39,6 +45,7 @@ export const PAGE_TAB: Record<PageTab, { label: string; Icon: ComponentType<{ si
     terminal: { label: PANEL_TAB_LABEL.terminal, Icon: TerminalIcon },
     git: { label: PANEL_TAB_LABEL.git, Icon: GitDiffIcon },
     notes: { label: PANEL_TAB_LABEL.notes, Icon: NoteIcon },
+    schedules: { label: PANEL_TAB_LABEL.schedules, Icon: ClockIcon },
     instructions: { label: 'Instructions', Icon: InstructionsIcon },
     skills: { label: 'Skills', Icon: SkillIcon },
     agents: { label: 'Agents', Icon: WrenchIcon },

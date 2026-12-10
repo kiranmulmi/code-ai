@@ -20,6 +20,8 @@ import { useGitChangeCount } from '../panel/git/useGitChangeCount';
 import { NotesPanel } from '../panel/notes/NotesPanel';
 import { useNotes } from '../panel/notes/useNotes';
 import { TerminalPanel } from '../panel/terminal/TerminalPanel';
+import { SchedulesPanel } from '../schedules/SchedulesPanel';
+import { useSchedules } from '../schedules/useSchedules';
 import { AgentTreePanel } from '../tree/AgentTreePanel';
 import { SidePanel } from '../panel/SidePanel';
 import { usePanelWidth } from '../panel/usePanelWidth';
@@ -312,10 +314,14 @@ export function ChatScreen({
   const isFileShown = shownFile !== null;
   const isPageShown = shownPage !== null;
   const isChatShown = !isFileShown && !isPageShown;
+  // Loaded here like the notes; polled while its tab shows, so run statuses follow along.
+  const schedules = useSchedules(workspaceId, shownPage === 'schedules');
+  const { reload: reloadSchedules } = schedules;
   const showChat = () => setSelected(CHAT);
-  /** Shows an open page's tab; Notes reloads its list when it comes into view. */
+  /** Shows an open page's tab; Notes and Scheduled reload their lists when they come into view. */
   const showPage = (page: PageTab) => {
     if (page === 'notes' && shownPage !== 'notes') reloadNotes();
+    if (page === 'schedules' && shownPage !== 'schedules') reloadSchedules();
     setSelected({ kind: 'page', page });
   };
   const { openFile, closeFile } = openFiles;
@@ -600,6 +606,8 @@ export function ChatScreen({
                       <GitPanel workspaceId={workspaceId} isBusy={isWorkspaceBusy} />
                     ) : page === 'notes' ? (
                       <NotesPanel workspaceId={workspaceId} notes={notes} />
+                    ) : page === 'schedules' ? (
+                      <SchedulesPanel workspaceId={workspaceId} schedules={schedules} />
                     ) : isCustomizePage(page) ? (
                       <CustomizeView
                         workspaceId={workspaceId}

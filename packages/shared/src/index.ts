@@ -128,6 +128,23 @@ export { type Memory, type MemoryRemoval } from './memory.js';
 export { noteInputSchema, type Note, type NoteInput } from './note.js';
 
 export {
+  SCHEDULED_RUN_STATUSES,
+  SCHEDULE_CHAT_MODES,
+  describeSchedule,
+  nextRunAfter,
+  scheduleRuleSchema,
+  scheduledTaskInputSchema,
+  type ScheduleChatMode,
+  type ScheduleRule,
+  type ScheduledRun,
+  type ScheduledRunStatus,
+  type ScheduledRunTrigger,
+  type ScheduledTask,
+  type ScheduledTaskInput,
+  type ScheduledTaskInputBody,
+} from './schedule.js';
+
+export {
   FILE_ENTRY_KINDS,
   FILE_SEARCH_MODES,
   fileContentQuerySchema,

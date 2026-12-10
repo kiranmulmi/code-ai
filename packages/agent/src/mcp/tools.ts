@@ -37,6 +37,19 @@ export function agentToolName(server: string, tool: string): string {
   return `${name.slice(0, MAX_NAME - 7)}_${hash}`;
 }
 
+/**
+ * Whether an MCP tool exists to ask the human something (e.g. `mcp__Real_Browser__browser_ask_user`),
+ * judged by its own name part after `mcp__<server>__`: ends in ask/prompt + user/human, starts
+ * with ask_user, or mentions request_user_input / human_input. A name heuristic only: unattended
+ * runs (nobody there to answer) leave these out and refuse them.
+ */
+export function asksTheUser(agentName: string): boolean {
+  const own = agentName.replace(/^mcp__.*?__/, '');
+  return /(^|_)(ask|prompt)_(the_)?(user|human)s?$|^ask_user|request_user_input|human_input/i.test(
+    own,
+  );
+}
+
 export function toAgentTools(sources: readonly McpToolSource[], call: CallMcpTool): AnyTool[] {
   const used = new Set<string>();
   return sources.map(({ server, tool, autoApprove }) => {
